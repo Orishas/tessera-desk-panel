@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-10
+- A key lights by itself under a finger, on the tile and on the card that asks before shutting down. Before, the
+  whole tile lit.
+- The picture's, the monitor's and the Auto key, and a source chosen without a script, show their new state the way
+  Tessera's own tiles do: at once, and back at once when Home Assistant refuses. Without any answer a key goes back
+  after a few seconds; it was five.
+- Needs Tessera 0.4.113 or later (plugin API 0.31, firmware 0.72.0).
+
 ## 0.5.0 - 2026-11-17
 - The fifth and sixth source can have a state and an Auto switch too (four new options).
 - The tile can be the whole page on every grid, also on a 2x3 grid, where 2x2 was the largest before.

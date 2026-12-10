@@ -42,7 +42,9 @@ Logos, guessed from the option's name: `windows` (PC), `apple` (Mac), `playstati
 
 - The screen must be allowed to perform Home Assistant actions (Tessera turns it on when it adds the screen).
 - Up to six sources, with the monitor on or off. Each can have a state and an Auto switch.
-- A switch that Home Assistant does not answer within five seconds goes back to what it was, each key by itself. The
+- A key lights by itself under a finger; the tile around it does not.
+- A switch shows its new state the moment it is tapped, as Tessera's own tiles do. When Home Assistant refuses, the
+  key goes back at once; without any answer it goes back after a few seconds, each key by itself. The
   card that asks before shutting down stays open when the screen could not send the action.
 - On a screen turned in its settings (Rotation 90°, 180° or 270°) that turns its picture in software, such as the
   Guition 4", a tap on this tile is lost with firmware 0.60.0: the pressed card takes two slow frames, and the firmware

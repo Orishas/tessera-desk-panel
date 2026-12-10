@@ -5,11 +5,13 @@
 
 namespace esphome::desk_panel {
 
-// A key's block: no padding, no scrolling; what lies in it is placed by hand.
+// A key's block: no padding, no scrolling; what lies in it is placed by hand. Pressed, the key lights by itself and
+// the tile or the card around it does not (plugin API 0.31); its tap still comes in on_tap.
 inline lv_obj_t *key_block(lv_obj_t *parent) {
   lv_obj_t *b = tessera::ui::block(parent, theme::TRACK);
   lv_obj_set_style_pad_all(b, 0, 0);
   lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+  tessera::ui::takes_taps(b);
   return b;
 }
 

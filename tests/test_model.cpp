@@ -86,51 +86,6 @@ static void test_source_framed() {
   assert(!source_framed(View::REST, 0, -1, -1));
 }
 
-static void test_toggles_each_goes_back_alone() {
-  Toggles t;
-  bool picture = true, power = false;
-  t.flip(picture, 1000);
-  t.flip(power, 3000);
-  assert(!picture && power);
-  // The first has waited long enough, the second not yet.
-  assert(t.expire(1000 + CONFIRM_MS));
-  assert(picture && power);
-  assert(!t.expire(1000 + CONFIRM_MS + 1));
-  assert(t.expire(3000 + CONFIRM_MS));
-  assert(picture && !power);
-  assert(t.count == 0);
-}
-
-static void test_toggles_turned_twice_keeps_what_was_said() {
-  Toggles t;
-  bool on = false;
-  t.flip(on, 1000);
-  t.flip(on, 2000);   // back to what Home Assistant last said
-  assert(!on && t.count == 1);
-  assert(!t.expire(1000 + CONFIRM_MS));   // the wait counts from the last tap
-  assert(!t.expire(2000 + CONFIRM_MS));   // nothing to put back
-  assert(!on && t.count == 0);
-  t.flip(on, 9000);
-  t.flip(on, 9100);
-  t.flip(on, 9200);
-  assert(on);
-  assert(t.expire(9200 + CONFIRM_MS) && !on);
-}
-
-static void test_toggles_clear() {
-  Toggles t;
-  bool on = false;
-  t.flip(on, 1000);
-  t.clear();   // Home Assistant has spoken: what the key shows is its state
-  assert(!t.expire(1000 + CONFIRM_MS) && on);
-}
-
-static void test_unconfirmed() {
-  assert(!unconfirmed(1000, 1000));
-  assert(!unconfirmed(1000 + CONFIRM_MS - 1, 1000));
-  assert(unconfirmed(1000 + CONFIRM_MS, 1000));
-}
-
 static void test_layout_work_no_auto() {
   Have h = full(4);
   h.autokey = false;
@@ -275,10 +230,6 @@ int main() {
   test_layout_rest_tall_four();
   test_layout_rest_shows_six();
   test_source_framed();
-  test_unconfirmed();
-  test_toggles_each_goes_back_alone();
-  test_toggles_turned_twice_keeps_what_was_said();
-  test_toggles_clear();
   test_layout_work_no_auto();
   test_hit_gap_is_none();
   test_starting_ends_on_device_on();

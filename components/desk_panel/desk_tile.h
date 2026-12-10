@@ -35,7 +35,7 @@ class DeskTile : public tessera::Tile {
   void place_source(int i, const Rect &r);
   void place_ctl(Ctl k, const Rect &r);
   void tap_source(int i);
-  void tap_switch(const tessera::Text &entity, bool &on);
+  void tap_switch(const tessera::Text &entity, bool on);
   void tap_device();
 
   const tessera::Plugin *plugin_;
@@ -59,7 +59,6 @@ class DeskTile : public tessera::Tile {
   bool pulsing_ = false, pulse_lit_ = false;   // "Starting ..." shows, and whether its dot is lit this second
   Starting src_starting_;   // a tapped source whose device was off: its dot blinks until the device is there
   int starting_src_ = -1;
-  Toggles toggles_;         // the switches shown the other way that Home Assistant has not confirmed yet
 
   lv_obj_t *sblock_[MAX_SOURCES]{}, *slogo_[MAX_SOURCES]{}, *sword_[MAX_SOURCES]{}, *sdot_[MAX_SOURCES]{},
       *sauto_[MAX_SOURCES]{};
