@@ -17,8 +17,6 @@ static constexpr int MAX_SOURCES = 6;
 // auto_1 to auto_6; plugin API 0.26 lets a tile have that many).
 static constexpr int WITH_OPTIONS = MAX_SOURCES;
 static constexpr uint32_t STARTING_MS = 120000;
-// How long a key shows a switch the other way before Home Assistant has said so; then it shows the old state again.
-static constexpr uint32_t CONFIRM_MS = 5000;
 
 // A state that says the device runs: on, home, playing, paused or idle. standby, unavailable and the rest do not.
 bool is_running(const char *state);
@@ -50,27 +48,6 @@ bool source_lit(View view, int i, int pending, int active);
 bool source_framed(View view, int i, int pending, int active);
 // The action that turns a switch or an input boolean on or off, by the entity's domain.
 const char *switch_service(const char *entity, bool on);
-// A switch turned at at_ms has no answer yet and waited long enough.
-bool unconfirmed(uint32_t now_ms, uint32_t at_ms);
-
-// The switches a key shows the other way before Home Assistant has said so, each with what it showed before. One
-// without an answer within CONFIRM_MS goes back by itself; the others wait on.
-struct Toggles {
-  static constexpr int MOST = 2 + WITH_OPTIONS;   // the picture, the monitor and each source's Auto
-  struct One {
-    bool *shown;
-    bool before;
-    uint32_t at_ms;
-  };
-  One list[MOST]{};
-  int count = 0;
-  // Turns what the key shows. Turned again before an answer, it keeps what Home Assistant last said.
-  void flip(bool &shown, uint32_t now_ms);
-  // Puts back each that waited long enough; true when a key changed.
-  bool expire(uint32_t now_ms);
-  void clear() { count = 0; }   // Home Assistant has spoken
-};
-
 // "Starting ...": from a tap that turned a device on (its own key, or a source whose device is off) until it reports
 // on, at most STARTING_MS. Its dot blinks meanwhile.
 struct Starting {

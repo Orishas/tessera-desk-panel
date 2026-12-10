@@ -359,8 +359,8 @@ follows the picture.
 
 ## Good to know
 
-- **A key that goes back.** The tile shows a switch the other way at once and waits five seconds for Home Assistant to
-  agree. An LG that was off takes longer than that to come on: the Monitor key goes back for a moment, then follows
+- **A key that goes back.** The tile shows a switch the other way at once and waits a few seconds (nine at most) for
+  Home Assistant to agree. An LG that was off takes longer than that to come on: the Monitor key goes back for a moment, then follows
   the TV once it is there.
 - **Test each part on its own first.** Run the scripts from **Developer tools > Actions** with the field filled in,
   and flip the template switches on a dashboard, before you give them to the tile. Then a problem is either Home

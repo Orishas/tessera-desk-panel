@@ -111,7 +111,6 @@ void DeskTile::on_state(JsonObjectConst data) {
   if (starting_src_ >= count ||
       (starting_src_ >= 0 && !src_starting_.active(esphome::millis(), status_on_[starting_src_])))
     starting_src_ = -1;
-  toggles_.clear();   // Home Assistant has spoken: the keys show its states
 
   bool has_status[WITH_OPTIONS];
   for (int i = 0; i < WITH_OPTIONS; ++i) has_status[i] = !status_[i].empty();
@@ -131,8 +130,6 @@ void DeskTile::on_tick(uint32_t) {
     pending_ = -1;
     refresh();   // the chosen source is the select's again: its Auto key may come or go
   }
-  // No answer to a switch: its key shows what Home Assistant last said. Each switch waits for itself.
-  if (toggles_.expire(now)) paint();
   if (!pulsing_ && starting_src_ < 0) return;
   // "Starting ...": the dot of what starts blinks once a second, painted here (no animation of its own). Counted
   // from the tap, so it blinks on a screen whose clock is not set too.
@@ -357,7 +354,9 @@ void DeskTile::paint_dots() {
 void DeskTile::tap_source(int i) {
   if (i >= count_) return;
   const std::string value = src_[i].value;
-  bool sent;
+  // With a script the key just tapped is marked until the select follows (pending_). Without one the select takes
+  // the option as a wish: on_state has it at once, and has the old one again when Home Assistant refuses.
+  bool sent, wished = false;
   if (!script_.empty()) {
     // The option under both names, so the script's field may be called either: a script takes what it has no field
     // for as a plain variable.
@@ -366,34 +365,30 @@ void DeskTile::tap_source(int i) {
     d["variables"]["quelle"] = value;
     sent = tessera::action("script.turn_on", roomy::plain(script_), d);
   } else {
-    const std::string entity = roomy::plain(entity_);
-    JsonDocument d;
-    d["option"] = value;
-    sent = tessera::action(entity.rfind("select.", 0) == 0 ? "select.select_option" : "input_select.select_option",
-                           entity, d);
+    sent = wished = tessera::wish(roomy::plain(entity_), tessera::Wish::OPTION, value);
   }
   if (sent) {
-    pending_ = i;
-    pending_at_ = esphome::millis();
+    const uint32_t now = esphome::millis();
+    if (!wished) {
+      pending_ = i;
+      pending_at_ = now;
+    }
     // Its device is off: the dot blinks until it is there. Without a status option nothing says so, so nothing blinks.
     starting_src_ = -1;
     if (i < WITH_OPTIONS && !status_[i].empty() && !status_on_[i]) {
-      src_starting_.begin(pending_at_);
+      src_starting_.begin(now);
       starting_src_ = i;
     }
     refresh();   // another source may bring or take away the Auto key
   }
 }
 
-// A switch or an input boolean, turned the other way; the key shows it at once and Home Assistant confirms. Without
-// an answer within CONFIRM_MS the key goes back (on_tick), each switch by itself.
-void DeskTile::tap_switch(const tessera::Text &entity, bool &on) {
+// A switch or an input boolean, wished the other way: on_state has the new state at once, and the old one again when
+// Home Assistant refuses or does not answer. Nothing is painted here.
+void DeskTile::tap_switch(const tessera::Text &entity, bool on) {
   const std::string e = roomy::plain(entity);
   if (e.empty()) return;
-  if (tessera::action(switch_service(e.c_str(), !on), e)) {
-    toggles_.flip(on, esphome::millis());
-    paint();
-  }
+  tessera::wish(e, tessera::Wish::ON_OFF, on ? "off" : "on");
 }
 
 // Off: turn it on and pulse until it is there. On: ask first, on the card. Starting: nothing, it is on its way.
