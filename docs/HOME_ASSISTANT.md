@@ -40,10 +40,13 @@ Three rules keep it simple:
 | A way to start and stop the PC | `button.wake_pc` (Wake on LAN) and `button.pc_shutdown` (a companion app on the PC such as HASS.Agent) | The device key. |
 | Presence at the desk, optional | `binary_sensor.desk_presence` | Only for the automation that turns the monitor off when you leave. |
 
-Name the TV's inputs on the TV itself (its input settings). The names you give them there are the ones in the media
-player's `source_list`, and the ones `media_player.select_source` takes. Look them up in **Developer tools > States**.
-An LG may rename an input by itself when a device introduces itself over HDMI-CEC ("Mac" one day, "MAC" the next):
-the script below does not care about upper and lower case for that reason.
+Choose the TV's inputs by their HDMI port, not by their name. An LG renames an input by itself whenever a device
+introduces itself over HDMI-CEC: "Mac" one day, "HDMI 3" the next, and `media_player.select_source` only takes a name
+that is in the `source_list` at that moment, so a script that goes by names fails now and then. The port does not
+change: the media player's `app_id` attribute names it (`com.webos.app.hdmi1` for HDMI 1, and so on), and the
+**webOS TV** action `webostv.command` with `system.launcher/launch` starts it. To see which device is on which port,
+look at `app_id` in **Developer tools > States** while each one shows, or ask the TV: run `webostv.command` with the
+command `tv/getExternalInputList` and **Return response** on, and read `port` and `appId` of each input.
 
 ## 1. The select
 
@@ -138,24 +141,29 @@ device, wake the monitor, wait until the TV knows its inputs, choose the input.
           - action: button.press
             target: { entity_id: button.wake_pc }
       - action: script.desk_monitor_wake
-      # A TV that has just come on has no inputs for a moment.
+      # A TV that has just come on takes no input for a moment.
       - wait_template: >-
           {{ is_state('media_player.lg_c2', 'on') and state_attr('media_player.lg_c2', 'source') is not none }}
         timeout: "00:00:30"
         continue_on_timeout: true
-      # The TV's input whose name holds the word, whatever its case; chosen only when it is not showing already.
+      # The HDMI port of each source; the TV's names for its inputs do not matter. Chosen only when it is not
+      # showing already.
       - variables:
-          word: "{{ {'PC': 'pc', 'Mac': 'mac', 'PS5': 'ps5', 'Switch 2': 'switch'}[source] }}"
-          input: >-
-            {{ (state_attr('media_player.lg_c2', 'source_list') or [])
-               | select('search', '(?i)' ~ word) | first | default('') }}
+          ports:
+            PC: com.webos.app.hdmi1
+            Switch 2: com.webos.app.hdmi2
+            Mac: com.webos.app.hdmi3
+            PS5: com.webos.app.hdmi4
+          input: "{{ ports.get(source, '') }}"
       - if:
-          - "{{ input != '' and not is_state_attr('media_player.lg_c2', 'source', input) }}"
+          - "{{ input != '' and not is_state_attr('media_player.lg_c2', 'app_id', input) }}"
         then:
-          - action: media_player.select_source
+          - action: webostv.command
             continue_on_error: true
-            target: { entity_id: media_player.lg_c2 }
-            data: { source: "{{ input }}" }
+            data:
+              entity_id: media_player.lg_c2
+              command: system.launcher/launch
+              payload: { id: "{{ input }}" }
       # Whatever goes with a source: here the PC's speakers.
       - action: "switch.turn_{{ 'on' if source == 'PC' else 'off' }}"
         target: { entity_id: switch.pc_speaker }
@@ -286,7 +294,7 @@ automation:
         id: left_long
       - trigger: state
         entity_id: media_player.lg_c2
-        attribute: source
+        attribute: app_id        # the port, not the name: a renamed input is no change
         for: { seconds: 15 }     # not while the script is still switching
         id: input_changed
     variables:
@@ -336,15 +344,13 @@ automation:
                 state: "off"      # the script itself is not the one changing it
             sequence:
               - variables:
-                  now_showing: "{{ state_attr('media_player.lg_c2', 'source') or '' }}"
-                  # The option whose word is in the input's name, as in the script.
-                  match: >-
-                    {% set words = {'PC': 'pc', 'Mac': 'mac', 'PS5': 'ps5', 'Switch 2': 'switch'} %}
-                    {% set found = namespace(option='') %}
-                    {% for option, word in words.items() if now_showing is search('(?i)' ~ word) %}
-                      {% set found.option = option %}
-                    {% endfor %}
-                    {{ found.option }}
+                  # The option on the port that shows now: the script's ports, the other way round.
+                  options:
+                    com.webos.app.hdmi1: PC
+                    com.webos.app.hdmi2: Switch 2
+                    com.webos.app.hdmi3: Mac
+                    com.webos.app.hdmi4: PS5
+                  match: "{{ options.get(state_attr('media_player.lg_c2', 'app_id') or '', '') }}"
               - if:
                   - "{{ match != '' and match != chosen }}"
                 then:
@@ -360,8 +366,8 @@ follows the picture.
 ## Good to know
 
 - **A key that goes back.** The tile shows a switch the other way at once and waits a few seconds (nine at most) for
-  Home Assistant to agree. An LG that was off takes longer than that to come on: the Monitor key goes back for a moment, then follows
-  the TV once it is there.
+  Home Assistant to agree. An LG that was off takes longer than that to come on: the Monitor key goes back for a
+  moment, then follows the TV once it is there.
 - **Test each part on its own first.** Run the scripts from **Developer tools > Actions** with the field filled in,
   and flip the template switches on a dashboard, before you give them to the tile. Then a problem is either Home
   Assistant's or the tile's, not both.
