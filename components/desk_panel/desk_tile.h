@@ -17,10 +17,6 @@ class DeskTile : public tessera::Tile {
   void on_tap() override;
 
  private:
-  struct Source {
-    char value[65];
-    char logo[33];
-  };
   // A key that is not a source: a block with an icon over a word.
   enum Ctl { C_PICTURE, C_POWER, C_AUTO, C_DEVICE, C_COUNT };
 
@@ -28,12 +24,13 @@ class DeskTile : public tessera::Tile {
   void paint();   // fills, colours and words, without laying out again
   void paint_dots();   // the dots alone: what runs, and what blinks while it starts
   void refresh(); // build() when the layout must change (needs_relayout), else paint()
-  int active() const;        // the chosen source: the one just tapped, else the select's option; -1 none
+  int active() const { return pending_ >= 0 ? pending_ : sources_.chosen; }        // the chosen source: the one just tapped, else the select's option; -1 none
   int auto_index() const;    // the chosen source's Auto switch, -1 none
   Have have() const;
   static Ctl ctl_of(Key k);
   void place_source(int i, const Rect &r);
   void place_ctl(Ctl k, const Rect &r);
+  void update_source_start(uint32_t now);
   void tap_source(int i);
   void tap_switch(const tessera::Text &entity, bool on);
   void tap_device();
@@ -41,12 +38,12 @@ class DeskTile : public tessera::Tile {
   const tessera::Plugin *plugin_;
   int width_ = 0, height_ = 0, tile_ = -1;
   int rows_ = 3;
-  tessera::Text entity_, script_, picture_, power_, device_, chosen_;
+  tessera::Text entity_, script_, picture_, power_, device_;
   tessera::Text status_[WITH_OPTIONS], auto_[WITH_OPTIONS];
   tessera::Text device_name_;
 
-  Source src_[MAX_SOURCES]{};
-  int count_ = 0, pending_ = -1;
+  Sources sources_;
+  int pending_ = -1;
   uint32_t pending_at_ = 0;
   bool built_ = false;
   Have laid_{};            // what the current layout was made for

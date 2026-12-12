@@ -223,7 +223,57 @@ static void test_layout_two_rows_fits_everything() {
   assert(bottom == 310);
 }
 
+static void test_source_updates() {
+  Sources sources;
+  const char *options[MAX_SOURCES] = {"Mac", "PC"};
+  assert(sources.update(options, "Mac"));
+  assert(sources.count == 2 && sources.chosen == 0);
+  assert(!sources.update(options, "PC"));  // a selection change only needs paint()
+  assert(sources.chosen == 1);
+  std::swap(options[0], options[1]);
+  assert(sources.update(options, "PC"));
+  assert(sources.chosen == 0 && !strcmp(sources.keys[0].value, "PC"));
+  options[0] = "Xbox";
+  assert(sources.update(options, "PC"));
+  assert(sources.chosen == -1 && !strcmp(sources.keys[0].value, "Xbox"));
+  options[0] = options[1] = nullptr;
+  assert(sources.update(options, nullptr));
+  assert(sources.count == 0 && sources.chosen == -1);
+}
+
+static void test_source_option_positions() {
+  Sources sources;
+  const std::string fits(64, 'x'), oversized(65, 'x');
+  const char *options[MAX_SOURCES] = {nullptr, "", oversized.c_str(), fits.c_str(), nullptr, "PC"};
+  assert(sources.update(options, oversized.c_str()));
+  assert(sources.count == 2 && sources.chosen == -1);
+  assert(sources.keys[0].option == 3 && fits == sources.keys[0].value);
+  assert(sources.keys[1].option == 5);
+  // Even identical visible labels need fresh bindings when a hole moves.
+  std::swap(options[4], options[5]);
+  assert(sources.update(options, "PC"));
+  assert(sources.chosen == 1 && sources.keys[1].option == 4);
+  assert(!sources.update(options, "PC"));
+}
+
+static void test_rest_single_source_row() {
+  for (int n : {1, 2}) {
+    for (int rows : {2, 3}) {
+      Have h{n, false, false, false, false, rows};
+      const Layout plain = layout_rest(481, 479, h, 8);
+      assert(plain.count == n && hit(plain, 480, 478) == Key(n - 1));
+      h.device = true;
+      const Layout device = layout_rest(481, 479, h, 8);
+      assert(device.count == n + 1 && hit(device, 480, 478) == Key::DEVICE);
+      assert(find(device, Key::DEVICE)->r.y == device.slots[0].r.h + 8);
+    }
+  }
+}
+
 int main() {
+  test_source_updates();
+  test_source_option_positions();
+  test_rest_single_source_row();
   test_running_states();
   test_view_follows_power();
   test_view_without_power();

@@ -7,7 +7,7 @@ tiles:
                     status_3: media_player.ps5, auto_1: input_boolean.pc_auto, auto_2: input_boolean.mac_auto,
                     auto_3: input_boolean.ps5_auto, status_4: media_player.switch2, auto_4: input_boolean.switch2_auto,
                     picture: switch.monitor_picture, power: switch.monitor_off, device: switch.pc }
-    sizes: [full, 2x3, 2x2, 2x1]
+    sizes: [2x2, 2x1]
   - tile: desk
     name: Arbeit
     entity: input_select.monitor_source
@@ -15,7 +15,17 @@ tiles:
                      status_3: media_player.ps5, auto_1: input_boolean.pc_auto, auto_2: input_boolean.mac_auto,
                      auto_3: input_boolean.ps5_auto, status_4: media_player.switch2, auto_4: input_boolean.switch2_auto,
                      picture: switch.monitor_picture, power: switch.monitor_on, device: switch.pc }
-    sizes: [full, 2x3, 2x2]
+    sizes: [2x3]
+  # The bench adds full to every example. Keep the small source sets within its first eight pages.
+  - tile: desk
+    name: Two sources
+    entity: input_select.source_pair
+    options: *all
+    sizes: [2x3]
+  - tile: desk
+    name: Single source
+    entity: input_select.source_one
+    sizes: [2x2]
   - tile: desk
     name: Arbeit Switch
     entity: input_select.source_switch
@@ -31,13 +41,13 @@ tiles:
     entity: input_select.source_six
     options: { <<: *all, status_5: media_player.xbox, auto_5: input_boolean.xbox_auto, status_6: binary_sensor.linux,
                auto_6: input_boolean.linux_auto }
-    sizes: [full, 2x3, 2x2]
+    sizes: [2x3, 2x2]
   - tile: desk
     name: Six sources work
     entity: input_select.source_six
     options: { <<: *work, status_5: media_player.xbox, auto_5: input_boolean.xbox_auto, status_6: binary_sensor.linux,
                auto_6: input_boolean.linux_auto }
-    sizes: [full, 2x3]
+    sizes: [2x3]
   - tile: desk
     name: Picture off
     entity: input_select.monitor_source
@@ -71,6 +81,12 @@ states:
   input_select.source_unknown:
     state: Xbox
     attributes: { friendly_name: Monitor source, options: [PC, Mac, PS5, Switch 2] }
+  input_select.source_pair:
+    state: Mac
+    attributes: { friendly_name: Monitor source, options: [PC, Mac] }
+  input_select.source_one:
+    state: PC
+    attributes: { friendly_name: Monitor source, options: [PC] }
   input_select.source_six:
     state: PC
     attributes: { friendly_name: Monitor source, options: [PC, Mac, PS5, Switch 2, Xbox, Linux] }

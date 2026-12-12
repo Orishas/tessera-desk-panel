@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 - 2026-12-12
+- Renaming or reordering sources updates their labels and logos even when the number of sources stays the same.
+- Skipping an empty or oversized option no longer shifts the following sources' status dots and Auto switches.
+- With the monitor off, one or two sources use the available space instead of leaving an empty row.
+
 ## 0.6.0 - 2026-12-10
 - A key lights by itself under a finger, on the tile and on the card that asks before shutting down. Before, the
   whole tile lit.
