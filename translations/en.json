@@ -17,7 +17,7 @@
   },
   "app": {
     "name": "Desk panel",
-    "summary": "A whole page for a desk: with the monitor off, large keys that start a source; with it on, the sources with their state, the monitor's keys, Auto and the PC's switch.",
+    "summary": "Switch sources and control your monitor and PC from one page.",
     "tile_name": "Desk panel",
     "tile_example": "PC, Mac, PS5 and Switch, monitor, PC",
     "card_name": "Shut down?",

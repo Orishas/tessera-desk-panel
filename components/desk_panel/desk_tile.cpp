@@ -83,17 +83,18 @@ void DeskTile::create(const tessera::TileContext &c) {
 }
 
 void DeskTile::on_state(JsonObjectConst data) {
-  chosen_ = roomy::text(std::string(data["state"] | ""));
-  int count = 0;
+  const char *options[MAX_SOURCES]{};
+  int n = 0;
   for (JsonVariantConst v : data["attributes"]["options"].as<JsonArrayConst>()) {
-    if (count >= MAX_SOURCES) break;
-    const char *s = v.as<const char *>();
-    // An option that does not fit is left out: cut short, a tap would send a value the select does not have.
-    if (!s || !*s || strlen(s) >= sizeof(src_[0].value)) continue;
-    Source &src = src_[count++];
-    snprintf(src.value, sizeof(src.value), "%s", s);
-    snprintf(src.logo, sizeof(src.logo), "%s", guess_logo(s).c_str());
+    if (n == MAX_SOURCES) break;
+    options[n++] = v.as<const char *>();
   }
+  if (sources_.update(options, data["state"] | "")) {
+    // A cached key index may now refer to another device, even with the same number of keys.
+    pending_ = starting_src_ = -1;
+    built_ = false;
+  }
+  if (pending_ == sources_.chosen) pending_ = -1;
   JsonObjectConst e = data["entities"];
   const auto is_on = [&e](const char *id) { return strcmp(e[id]["state"] | "", "on") == 0; };
   for (int i = 0; i < WITH_OPTIONS; ++i) {
@@ -104,17 +105,15 @@ void DeskTile::on_state(JsonObjectConst data) {
   power_on_ = is_on("power");
   device_on_ = is_on("device");
   device_name_ = roomy::text(std::string(e["device"]["name"] | ""));
-  // Home Assistant has the tapped option now, or the option is gone: the key follows the select again.
-  if (pending_ >= count || (pending_ >= 0 && roomy::same(chosen_, std::string(src_[pending_].value)))) pending_ = -1;
   // The device is there: "Starting ..." ends with this state, not a second later.
   if (pulsing_ && !starting_.active(esphome::millis(), device_on_)) pulsing_ = false;
-  if (starting_src_ >= count ||
-      (starting_src_ >= 0 && !src_starting_.active(esphome::millis(), status_on_[starting_src_])))
-    starting_src_ = -1;
+  update_source_start(esphome::millis());
 
-  bool has_status[WITH_OPTIONS];
-  for (int i = 0; i < WITH_OPTIONS; ++i) has_status[i] = !status_[i].empty();
-  count_ = count;
+  bool has_status[WITH_OPTIONS]{};
+  for (int i = 0; i < sources_.count; ++i) {
+    const int option = sources_.keys[i].option;
+    has_status[option] = !status_[option].empty();
+  }
   view_ = choose_view(!power_.empty(), power_on_, status_on_, has_status);
   refresh();
 }
@@ -141,8 +140,14 @@ void DeskTile::on_tick(uint32_t) {
       paint();
     }
   }
-  if (starting_src_ >= 0 && !src_starting_.active(now, status_on_[starting_src_])) starting_src_ = -1;
+  update_source_start(now);
   paint_dots();
+}
+
+void DeskTile::update_source_start(uint32_t now) {
+  if (starting_src_ < 0) return;
+  const int option = sources_.keys[starting_src_].option;
+  if (!src_starting_.active(now, status_on_[option])) starting_src_ = -1;
 }
 
 void DeskTile::on_tap() {
@@ -164,20 +169,15 @@ void DeskTile::on_tap() {
   }
 }
 
-int DeskTile::active() const {
-  if (pending_ >= 0) return pending_;
-  for (int i = 0; i < count_; ++i)
-    if (roomy::same(chosen_, std::string(src_[i].value))) return i;
-  return -1;
-}
-
 int DeskTile::auto_index() const {
   const int i = active();
-  return i >= 0 && i < WITH_OPTIONS && !auto_[i].empty() ? i : -1;
+  if (i < 0) return -1;
+  const int option = sources_.keys[i].option;
+  return auto_[option].empty() ? -1 : option;
 }
 
 Have DeskTile::have() const {
-  return Have{count_, !picture_.empty(), !power_.empty(), auto_index() >= 0, !device_.empty(), rows_};
+  return Have{sources_.count, !picture_.empty(), !power_.empty(), auto_index() >= 0, !device_.empty(), rows_};
 }
 
 DeskTile::Ctl DeskTile::ctl_of(Key k) {
@@ -198,7 +198,7 @@ void DeskTile::build() {
   layout_ = view_ == View::REST ? layout_rest(width_, height_, h, gap) : layout_work(width_, height_, h, gap);
   for (bool &s : shown_src_) s = false;
   for (bool &s : shown_ctl_) s = false;
-  if (!entity_.empty() && count_ > 0) {
+  if (!entity_.empty() && sources_.count > 0) {
     for (int i = 0; i < layout_.count; ++i) {
       const Slot &s = layout_.slots[i];
       const int k = int(s.key);
@@ -226,7 +226,7 @@ void DeskTile::place_source(int i, const Rect &r) {
   // more than LOGO_MOST, which bounds its mask.
   const int room = rest ? std::min(r.w, r.h) * 45 / 100 : std::min(r.w - 2 * pad, r.h - lh - 3 * pad);
   const int side = std::max(0, std::min(room, LOGO_MOST));
-  const uint8_t *alpha = src_[i].logo[0] && side > 0 ? logo_alpha(src_[i].logo) : nullptr;
+  const uint8_t *alpha = side > 0 ? logo_alpha(guess_logo(sources_.keys[i].value).c_str()) : nullptr;
   const int b = ui::px(2);   // the block's border: its children sit inside it
   const int top = (r.h - (alpha ? side + pad : 0) - lh) / 2 - b;
   if (alpha) {
@@ -256,14 +256,14 @@ void DeskTile::place_source(int i, const Rect &r) {
   show(slogo_[i], alpha != nullptr);
   lv_obj_set_pos(sword_[i], 0, alpha ? top + side + pad : top);
   lv_obj_set_width(sword_[i], r.w - 2 * b);
-  ui::set_text(sword_[i], src_[i].value);
+  ui::set_text(sword_[i], sources_.keys[i].value);
   const int inset = ui::px(8), dot = ui::mm(2);
   lv_obj_set_pos(sdot_[i], r.w - inset - dot - b, inset - b);
   if (sauto_[i]) lv_obj_set_pos(sauto_[i], inset - b, inset - b);   // top left; the dot is top right
   // The mark shows only where it touches neither the logo nor the word, nor the dot of a source with a state (a narrow
   // key of six on a standing screen): a small key goes without.
   const int mark_end = inset - b + ui::line_height(Font::ICON_SMALL);
-  const bool has_dot = i < WITH_OPTIONS && !status_[i].empty();
+  const bool has_dot = !status_[sources_.keys[i].option].empty();
   const bool clear_of_dot = !has_dot || mark_end + ui::px(4) <= r.w - inset - dot - b;
   mark_fits_[i] = clear_of_dot && (mark_end <= top || (alpha && mark_end <= (r.w - side) / 2 - b));
 }
@@ -310,7 +310,8 @@ void DeskTile::paint() {
     ui::set_fill(sdot_[i], tessera::Tone::NORMAL, chosen ? theme::ON_ACCENT : theme::ACCENT);
     // The Auto mark, in both views: this source turns the monitor on by itself.
     if (sauto_[i]) ui::set_color(sauto_[i], chosen ? theme::ON_ACCENT : theme::INK_SOFT);
-    show(sauto_[i], i < WITH_OPTIONS && mark_fits_[i] && !auto_[i].empty() && auto_on_[i]);
+    const int option = sources_.keys[i].option;
+    show(sauto_[i], mark_fits_[i] && !auto_[option].empty() && auto_on_[option]);
   }
   const int a = auto_index();
   const bool auto_on = a >= 0 && auto_on_[a];
@@ -335,7 +336,7 @@ void DeskTile::paint() {
   ui::set_fill(cdot_, tessera::Tone::NORMAL, theme::ACCENT);
   paint_dots();
   // Nothing to show: say what is missing.
-  const bool empty = entity_.empty() || count_ == 0;
+  const bool empty = entity_.empty() || sources_.count == 0;
   ui::set_text(note_, empty ? plugin_->text("choose_select") : std::string(""));
   ui::set_color(note_, theme::MUTED);
   show(note_, empty);
@@ -345,15 +346,16 @@ void DeskTile::paint() {
 void DeskTile::paint_dots() {
   for (int i = 0; i < MAX_SOURCES; ++i) {
     if (!shown_src_[i]) continue;
-    const bool running = i < WITH_OPTIONS && !status_[i].empty() && status_on_[i];
+    const int option = sources_.keys[i].option;
+    const bool running = !status_[option].empty() && status_on_[option];
     show(sdot_[i], running || (i == starting_src_ && src_starting_.lit(esphome::millis())));
   }
   show(cdot_, shown_ctl_[C_DEVICE] && (pulsing_ ? pulse_lit_ : device_on_));
 }
 
 void DeskTile::tap_source(int i) {
-  if (i >= count_) return;
-  const std::string value = src_[i].value;
+  if (i >= sources_.count) return;
+  const std::string value = sources_.keys[i].value;
   // With a script the key just tapped is marked until the select follows (pending_). Without one the select takes
   // the option as a wish: on_state has it at once, and has the old one again when Home Assistant refuses.
   bool sent, wished = false;
@@ -375,7 +377,8 @@ void DeskTile::tap_source(int i) {
     }
     // Its device is off: the dot blinks until it is there. Without a status option nothing says so, so nothing blinks.
     starting_src_ = -1;
-    if (i < WITH_OPTIONS && !status_[i].empty() && !status_on_[i]) {
+    const int option = sources_.keys[i].option;
+    if (!status_[option].empty() && !status_on_[option]) {
       src_starting_.begin(now);
       starting_src_ = i;
     }

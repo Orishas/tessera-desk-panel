@@ -33,7 +33,8 @@ What the script, the switches and the Auto toggles look like in Home Assistant, 
 as the monitor: [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).
 
 The order of the sources is the order of the select's options. The 1st state and the 1st Auto belong to its first
-option.
+option. The panel reads the first six options. It skips empty names and names longer than 64 bytes without
+changing which state and Auto switch belong to the remaining options.
 
 Logos, guessed from the option's name: `windows` (PC), `apple` (Mac), `playstation` (PS), `nintendo-switch` (Switch),
 `xbox`, `linux`. A key without a logo shows its word.

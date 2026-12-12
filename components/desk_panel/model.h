@@ -18,6 +18,19 @@ static constexpr int MAX_SOURCES = 6;
 static constexpr int WITH_OPTIONS = MAX_SOURCES;
 static constexpr uint32_t STARTING_MS = 120000;
 
+// Keys are packed together, but status_N and auto_N always refer to the original option position.
+struct Source {
+  char value[65]{};
+  int option = -1;
+};
+struct Sources {
+  Source keys[MAX_SOURCES];
+  int count = 0;
+  int chosen = -1;
+  // True when the keys need new labels, logos or bindings (not just a different selection).
+  bool update(const char *const options[MAX_SOURCES], const char *selection);
+};
+
 // A state that says the device runs: on, home, playing, paused or idle. standby, unavailable and the rest do not.
 bool is_running(const char *state);
 // REST while the monitor's power is off; without a power switch, while no source with a status option runs.

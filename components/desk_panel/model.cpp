@@ -4,6 +4,29 @@
 
 namespace esphome::desk_panel {
 
+bool Sources::update(const char *const options[MAX_SOURCES], const char *selection) {
+  const int previous = count;
+  count = 0;
+  chosen = -1;
+  bool changed = false;
+  for (int i = 0; i < MAX_SOURCES; ++i) {
+    const char *value = options[i];
+    // Never truncate an option: the select would reject the shortened value.
+    if (!value || !*value) continue;
+    const size_t length = strlen(value);
+    if (length >= sizeof(keys[0].value)) continue;
+    Source &key = keys[count];
+    if (key.option != i || strcmp(key.value, value) != 0) {
+      key.option = i;
+      memcpy(key.value, value, length + 1);
+      changed = true;
+    }
+    if (selection && strcmp(selection, value) == 0) chosen = count;
+    ++count;
+  }
+  return changed || count != previous;
+}
+
 bool is_running(const char *state) {
   if (state == nullptr) return false;
   for (const char *s : {"on", "home", "playing", "paused", "idle"})
@@ -57,13 +80,12 @@ Layout layout_rest(int w, int h, const Have &have, int gap) {
   Layout l;
   if (have.sources <= 0) return l;   // nothing shows, so nothing takes a tap
   const int n = have.sources < MAX_SOURCES ? have.sources : MAX_SOURCES;
-  if (have.rows == 1) return one_row(w, h, n, gap);
+  if (have.rows == 1 || (n <= 2 && !have.device)) return one_row(w, h, n, gap);
   const Key device[1] = {Key::DEVICE};
   Key keys[MAX_SOURCES];
   for (int k = 0; k < n; ++k) keys[k] = source(k);
-  // Two rows high (2x2, the largest a plugin's tile gets on a 2x3 grid) with a device: the sources side by side on
-  // top, the device's key under them over the whole width.
-  if (!have.tall() && have.device) {
+  // A short tile or just one row of sources: put the device directly below them.
+  if (have.device && (!have.tall() || n <= 2)) {
     const int parts[2] = {2, 1};
     int two[2];
     heights(h, gap, parts, 2, two);
