@@ -76,6 +76,12 @@ void DeskTile::create(const tessera::TileContext &c) {
     if (k == C_DEVICE || k == C_POWER) ui::marquee(cword_[k]);
     show(cblock_[k], false);
   }
+  if (!option(c, "sleep_status").empty()) {
+    detail_ = ui::label(cblock_[C_DEVICE], Font::BODY, theme::INK_SOFT);
+    lv_obj_set_style_text_align(detail_, LV_TEXT_ALIGN_CENTER, 0);
+    ui::marquee(detail_);
+    show(detail_, false);
+  }
   cdot_ = ui::block(cblock_[C_DEVICE], theme::ACCENT);
   lv_obj_set_style_radius(cdot_, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_size(cdot_, ui::mm(2), ui::mm(2));
@@ -115,6 +121,11 @@ void DeskTile::on_state(JsonObjectConst data) {
   };
   read_device(primary_, "device");
   read_device(sleeper_, "sleep_device");
+  if (detail_) {
+    const char *state = e["sleep_status"]["state"] | "";
+    sleep_status_ = roomy::text(!*state || !strcmp(state, "unknown") || !strcmp(state, "unavailable") ||
+                              strlen(state) > 64 ? plugin_->text("offline") : std::string(state));
+  }
   update_source_start(esphome::millis());
 
   bool has_status[WITH_OPTIONS]{};
@@ -302,6 +313,13 @@ void DeskTile::place_ctl(Ctl k, const Rect &r) {
   const int m = k == C_DEVICE ? ui::px(8) + ui::mm(2) + pad : 0;
   if (k == C_DEVICE) lv_obj_set_pos(cdot_, r.w - ui::px(8) - ui::mm(2), ui::px(8));
   // Narrow 2x2 controls need the full line for the name. A dot only needs space beside the icon.
+  if (k == C_DEVICE && detail_) {
+    detail_fits_ = r.h >= ih + 2 * wh + 4 * pad;
+    if (detail_fits_) {
+      lv_obj_set_width(detail_, r.w - 2 * pad);
+      lv_obj_set_pos(detail_, pad, (r.h + ih + 2 * pad) / 2);
+    }
+  }
   const int spacing = std::min(pad, std::max(0, r.h - ih - wh));
   if (r.h < ih + wh || (r.w >= ui::mm(28) && r.h < ih + wh + 3 * pad)) {
     // Too low for the icon over the word (the device's row over the whole width): the two side by side, meeting a
@@ -352,6 +370,22 @@ void DeskTile::paint() {
     else if (pulsing_) label = plugin_->text(sleep ? "waking" : "starting");
     else if (current_->name.empty()) label = plugin_->text(sleep ? "sleep_device" : "device");
     else label = roomy::plain(current_->name);
+  }
+  if (detail_) {
+    const bool present = current_ == &sleeper_ && current_->known && !pulsing_;
+    const bool stacked = present && detail_fits_;
+    show(detail_, stacked);
+    if (shown_ctl_[C_DEVICE]) {
+      const int offset = stacked ? (ui::line_height(Font::BODY) + ui::px(4)) / 2 : 0;
+      lv_obj_set_style_translate_y(cicon_[C_DEVICE], -offset, 0);
+      lv_obj_set_style_translate_y(cword_[C_DEVICE], -offset, 0);
+    }
+    if (stacked) {
+      ui::set_text(detail_, roomy::plain(sleep_status_));
+      ui::set_color(detail_, theme::INK_SOFT);
+    } else if (present) {
+      label += " · " + roomy::plain(sleep_status_);
+    }
   }
   const Look looks[C_COUNT] = {
       {!picture_on_, ICON_EYE, plugin_->text(picture_on_ ? "picture" : "picture_off")},

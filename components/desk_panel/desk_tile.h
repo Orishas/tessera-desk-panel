@@ -45,6 +45,9 @@ class DeskTile : public tessera::Tile {
     Starting starting;
   };
   Device primary_, sleeper_;
+  tessera::Text sleep_status_;
+  lv_obj_t *detail_{};
+  bool detail_fits_ = false;
   Device *current_ = nullptr;
   void select_device();
 

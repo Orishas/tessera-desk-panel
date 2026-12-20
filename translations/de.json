@@ -61,6 +61,8 @@
     "sleep_device": "Schalter für Ruhezustand",
     "sleep_card": "Ruhezustand",
     "source_hint": "Genauer Name aus der Quellenauswahl. Gilt nur mit zweitem Rechner.",
-    "sleep_hint": "Optional. Ein weckt den Rechner, Aus versetzt ihn in den Ruhezustand. Die Gerätetaste folgt dann der Quelle."
+    "sleep_hint": "Optional. Ein weckt den Rechner, Aus versetzt ihn in den Ruhezustand. Die Gerätetaste folgt dann der Quelle.",
+    "sleep_status": "Betriebszustand",
+    "sleep_status_hint": "Optionaler Textsensor für den zweiten Rechner. Zeigt z. B. Aktiv, Display aus oder Ruhezustand an."
   }
 }

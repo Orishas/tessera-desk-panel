@@ -43,6 +43,10 @@ Logos, guessed from the option's name: `windows` (PC), `apple` (Mac), `playstati
 
 Keep **Device** set to the PC switch. In **Second computer**, choose the Mac switch under **Sleep switch**.
 **Shutdown source** and **Sleep source** must match the select exactly, including case (defaults `PC` and `Mac`).
+Optionally select a text sensor under **Operating state**. When the second computer is selected, the key shows
+its name and the sensor state (for example Active, Display off or Asleep). A missing reading shows Unknown.
+The sensor only changes the label. Commands and the power dot still follow the switch.
+
 Use short, distinct switch names. For consistent dots, choose the same switches in the source status fields.
 
 | Selection | Computer off | Computer on |

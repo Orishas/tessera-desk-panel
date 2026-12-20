@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1 - 2026-12-21
+- Show an optional Home Assistant operating state on the second computer key. Compact layouts scroll the state alongside the name.
+
 ## 0.7.0 - 2026-12-21
 - Optionally follow the selected computer with one device key. The second switch wakes or sleeps its computer.
 - Separate sleep and shutdown confirmations. Ignore unknown states and block ambiguous source mappings.
