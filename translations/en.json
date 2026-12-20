@@ -13,11 +13,20 @@
     "shutdown_q": "Shut down {name}?",
     "cancel": "Cancel",
     "shutdown": "Shut down",
-    "shutdown_q_plain": "Shut down?"
+    "shutdown_q_plain": "Shut down?",
+    "offline": "Unknown",
+    "waking": "Waking …",
+    "sleep": "Sleep",
+    "sleep_q": "Put {name} to sleep?",
+    "sleep_q_plain": "Sleep now?",
+    "device": "Device",
+    "sleep_device": "Mac",
+    "no_device": "–",
+    "no_action": "Device not ready"
   },
   "app": {
     "name": "Desk panel",
-    "summary": "Switch sources and control your monitor and PC from one page.",
+    "summary": "Switch inputs, control the monitor, start or shut down a PC and wake or sleep a Mac.",
     "tile_name": "Desk panel",
     "tile_example": "PC, Mac, PS5 and Switch, monitor, PC",
     "card_name": "Shut down?",
@@ -45,6 +54,13 @@
     "device_hint": "Optional. A switch for a device such as a PC: off, a tap turns it on; on, the tile asks before it turns it off.",
     "group_status": "Which device runs",
     "group_auto": "Auto",
-    "group_monitor": "The monitor's keys"
+    "group_monitor": "The monitor's keys",
+    "computers": "Second computer",
+    "device_source": "Shutdown source",
+    "sleep_source": "Sleep source",
+    "sleep_device": "Sleep switch",
+    "sleep_card": "Sleep",
+    "source_hint": "Exact source name. Used only with a second computer.",
+    "sleep_hint": "Optional. On wakes the computer, off puts it to sleep. The device key then follows the source."
   }
 }

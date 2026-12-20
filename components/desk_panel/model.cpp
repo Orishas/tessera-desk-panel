@@ -4,6 +4,24 @@
 
 namespace esphome::desk_panel {
 
+Computer computer_for(const char *source, bool pending, bool paired, const char *primary, const char *sleep) {
+  if (!paired) return Computer::PRIMARY;  // Original layouts have one independent device key.
+  if (pending || !*source || strcmp(primary, sleep) == 0) return Computer::NONE;
+  if (strcmp(source, primary) == 0) return Computer::PRIMARY;
+  if (strcmp(source, sleep) == 0) return Computer::SLEEP;
+  return Computer::NONE;
+}
+
+void DeviceState::update(const char *state) {
+  on = state && strcmp(state, "on") == 0;
+  known = on || (state && strcmp(state, "off") == 0);
+}
+
+DeviceAction DeviceState::action(bool starting) const {
+  if (!known || starting) return DeviceAction::IGNORE;
+  return on ? DeviceAction::CONFIRM : DeviceAction::START;
+}
+
 bool Sources::update(const char *const options[MAX_SOURCES], const char *selection) {
   const int previous = count;
   count = 0;

@@ -5,6 +5,16 @@
 
 namespace esphome::desk_panel {
 
+enum class Computer { NONE, PRIMARY, SLEEP };
+enum class DeviceAction { IGNORE, START, CONFIRM };
+Computer computer_for(const char *source, bool pending, bool paired, const char *primary, const char *sleep);
+struct DeviceState {
+  bool known = false;
+  bool on = false;
+  void update(const char *state);
+  DeviceAction action(bool starting) const;
+};
+
 enum class View { REST, WORK };
 // SOURCE0 + k is the k-th source (k < 6).
 enum class Key : int { NONE = -1, SOURCE0 = 0, PICTURE = 10, POWER, AUTO, DEVICE };

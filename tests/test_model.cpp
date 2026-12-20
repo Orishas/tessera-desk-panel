@@ -270,7 +270,76 @@ static void test_rest_single_source_row() {
   }
 }
 
+static void test_computer_key() {
+  const auto route = [](const char *source, bool pending = false) {
+    return computer_for(source, pending, true, "PC", "Mac");
+  };
+  assert(computer_for("Mac", false, false, "", "") == Computer::PRIMARY);
+  assert(route("PC") == Computer::PRIMARY);
+  assert(route("Mac") == Computer::SLEEP);
+  assert(route("Mac", true) == Computer::NONE);
+  assert(route("PS5") == Computer::NONE);
+  assert(route("MacBook") == Computer::NONE);
+  assert(route("") == Computer::NONE);
+  assert(computer_for("PC", false, true, "PC", "PC") == Computer::NONE);
+  assert(computer_for("Studio", false, true, "Tower", "Studio") == Computer::SLEEP);
+  DeviceState device;
+  assert(device.action(false) == DeviceAction::IGNORE);
+  const auto device_action = [&device](const char *state, bool starting) {
+    device.update(state);
+    return device.action(starting);
+  };
+  assert(device_action(nullptr, false) == DeviceAction::IGNORE);
+  assert(device_action("on", false) == DeviceAction::CONFIRM);
+  assert(device_action("off", false) == DeviceAction::START);
+  for (auto state : {"unknown", "unavailable", "", "playing", "off"})
+    assert(device_action(state, true) == DeviceAction::IGNORE);
+  for (auto state : {"unknown", "unavailable", "", "playing"})
+    assert(device_action(state, false) == DeviceAction::IGNORE);
+}
+
+static void test_independent_computers() {
+  Starting pc, mac;
+  DeviceState pc_state, mac_state;
+  pc_state.update("off");
+  mac_state.update("off");
+  pc.begin(100);
+  assert(pc_state.action(pc.active(101, pc_state.on)) == DeviceAction::IGNORE);
+  assert(mac_state.action(mac.active(101, mac_state.on)) == DeviceAction::START);
+  mac.begin(200);
+  mac_state.update("on");
+  assert(mac_state.action(mac.active(201, mac_state.on)) == DeviceAction::CONFIRM);
+  assert(pc.active(201, pc_state.on));
+  mac_state.update("unavailable");
+  assert(!mac_state.on && !mac_state.known);
+  assert(mac_state.action(false) == DeviceAction::IGNORE);
+  assert(pc_state.action(pc.active(100 + STARTING_MS, pc_state.on)) == DeviceAction::START);
+}
+
+static void test_device_hit_matrix() {
+  for (int rows : {1, 2, 3}) {
+    for (int n = 1; n <= MAX_SOURCES; ++n) {
+      for (int mask = 0; mask < 16; ++mask) {
+        const Have h{n, bool(mask & 1), bool(mask & 2), bool(mask & 4), bool(mask & 8), rows};
+        for (const Layout &layout : {layout_rest(448, 120 * rows, h, 8), layout_work(448, 120 * rows, h, 8)}) {
+          assert(bool(find(layout, Key::DEVICE)) == (h.device && rows > 1));
+          for (int i = 0; i < layout.count; ++i) {
+            const Slot &slot = layout.slots[i];
+            const Rect &r = slot.r;
+            assert(r.w > 0 && r.h > 0);
+            assert(hit(layout, r.x + r.w / 2, r.y + r.h / 2) == slot.key);
+            assert(hit(layout, r.x + r.w - 1, r.y + r.h - 1) == slot.key);
+          }
+        }
+      }
+    }
+  }
+}
+
 int main() {
+  test_independent_computers();
+  test_device_hit_matrix();
+  test_computer_key();
   test_source_updates();
   test_source_option_positions();
   test_rest_single_source_row();

@@ -38,9 +38,15 @@ class DeskTile : public tessera::Tile {
   const tessera::Plugin *plugin_;
   int width_ = 0, height_ = 0, tile_ = -1;
   int rows_ = 3;
-  tessera::Text entity_, script_, picture_, power_, device_;
+  tessera::Text entity_, script_, picture_, power_;
   tessera::Text status_[WITH_OPTIONS], auto_[WITH_OPTIONS];
-  tessera::Text device_name_;
+  struct Device : DeviceState {
+    tessera::Text entity, name, source;
+    Starting starting;
+  };
+  Device primary_, sleeper_;
+  Device *current_ = nullptr;
+  void select_device();
 
   Sources sources_;
   int pending_ = -1;
@@ -49,10 +55,9 @@ class DeskTile : public tessera::Tile {
   Have laid_{};            // what the current layout was made for
   View laid_view_ = View::REST;
   bool status_on_[WITH_OPTIONS]{}, auto_on_[WITH_OPTIONS]{};
-  bool picture_on_ = false, power_on_ = false, device_on_ = false;
+  bool picture_on_ = false, power_on_ = false;
   View view_ = View::REST;
   Layout layout_;
-  Starting starting_;
   bool pulsing_ = false, pulse_lit_ = false;   // "Starting ..." shows, and whether its dot is lit this second
   Starting src_starting_;   // a tapped source whose device was off: its dot blinks until the device is there
   int starting_src_ = -1;

@@ -41,13 +41,18 @@ void ConfirmCard::open(const tessera::CardContext &c) {
     lv_obj_set_pos(words[i], 0, (key_h_ - lh) / 2);
   }
   ui::set_text(cancel_word_, plugin_->text("cancel"));
-  ui::set_text(off_word_, plugin_->text("shutdown"));
+  ui::set_text(off_word_, plugin_->text(sleep_ ? "sleep" : "shutdown"));
   paint();
 }
 
 void ConfirmCard::on_state(JsonObjectConst data) {
   // Opened from the desk: its device's name. Opened another way: the entity's own name.
-  const char *name = data["entities"]["device"]["name"] | (data["name"] | "");
+  JsonObjectConst target = data["entities"][sleep_ ? "sleep_device" : "device"];
+  if (data["entities"].isNull()) target = data;
+  DeviceState state;
+  state.update(target["state"] | "");
+  ready_ = state.on;
+  const char *name = target["name"] | "";
   name_ = roomy::text(std::string(name));
   paint();
 }
@@ -56,15 +61,17 @@ void ConfirmCard::paint() {
   if (!question_) return;
   // With the device's name: "Shut down PC?"; without one: "Shut down?".
   const std::string name = name_.empty() ? std::string("") : roomy::plain(name_);
-  std::string q = plugin_->text(name.empty() ? "shutdown_q_plain" : "shutdown_q");
+  const char *question = sleep_ ? (name.empty() ? "sleep_q_plain" : "sleep_q")
+                                : (name.empty() ? "shutdown_q_plain" : "shutdown_q");
+  std::string q = plugin_->text(ready_ ? question : "no_action");
   const size_t at = q.find("{name}");
   if (at != std::string::npos) q.replace(at, 6, name);
   ui::set_text(question_, q);
   ui::set_color(question_, theme::INK);
   ui::set_fill(cancel_, tessera::Tone::NORMAL, theme::TRACK);
   ui::set_color(cancel_word_, theme::INK);
-  ui::set_fill(off_, tessera::Tone::ALERT, theme::ACCENT);
-  ui::set_color(off_word_, theme::ON_ACCENT);
+  ui::set_fill(off_, ready_ ? tessera::Tone::ALERT : tessera::Tone::NORMAL, ready_ ? theme::ACCENT : theme::TRACK);
+  ui::set_color(off_word_, ready_ ? theme::ON_ACCENT : theme::MUTED);
 }
 
 void ConfirmCard::on_tap() {
@@ -74,7 +81,7 @@ void ConfirmCard::on_tap() {
     tessera::close_card();
     return;
   }
-  if (p.x < key_w_ + gap_) return;   // between the two
+  if (!ready_ || p.x >= width_ || p.x < key_w_ + gap_) return;   // between the two
   const std::string e = roomy::plain(entity_);
   if (e.empty()) return;
   // Not sent (Home Assistant is away): the card stays, so the person sees that nothing happened and can tap again.

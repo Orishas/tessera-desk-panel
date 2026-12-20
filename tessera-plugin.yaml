@@ -3,7 +3,7 @@
 # and a key that turns a device such as a PC on, and off after a question. Every field is
 # explained in docs/MANIFEST.md of tessera-plugins.
 id: desk_panel
-version: 0.6.1
+version: 0.7.0
 api: "0.31"
 icon: desk
 maintainer: Orishas
@@ -21,6 +21,7 @@ permissions:
 
 cards:
   - { id: confirm, name: card_name }
+  - { id: sleep, name: sleep_card }
 
 tiles:
   - id: desk
@@ -31,7 +32,7 @@ tiles:
     # dot, a note, about 4.0 KB; members (sources, layout, texts, image descriptors, switches that wait) about 3.0 KB.
     # Not in it: each logo's mask, its side squared in bytes (a logo is at most 160 pixels a side). A board with PSRAM
     # keeps the masks there, outside what this number counts; a board without keeps them inside the chip.
-    memory: 7100
+    memory: 7600
     domains: [input_select, select]
     attributes: [options]
     example: tile_example
@@ -53,3 +54,6 @@ tiles:
       - { id: picture, kind: entity, domains: [switch], label: picture, hint: picture_hint, group: group_monitor }
       - { id: power, kind: entity, domains: [switch], label: power, hint: power_hint, group: group_monitor }
       - { id: device, kind: entity, domains: [switch, input_boolean], label: device, hint: device_hint }
+      - { id: device_source, kind: text, label: device_source, hint: source_hint, group: computers, default: "PC" }
+      - { id: sleep_source, kind: text, label: sleep_source, hint: source_hint, group: computers, default: "Mac" }
+      - { id: sleep_device, kind: entity, domains: [switch], label: sleep_device, hint: sleep_hint, group: computers }

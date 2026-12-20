@@ -39,7 +39,10 @@ void DeskTile::create(const tessera::TileContext &c) {
   script_ = option(c, "script");
   picture_ = option(c, "picture");
   power_ = option(c, "power");
-  device_ = option(c, "device");
+  primary_.entity = option(c, "device");
+  primary_.source = option(c, "device_source");
+  sleeper_.entity = option(c, "sleep_device");
+  sleeper_.source = option(c, "sleep_source");
   for (int i = 0; i < WITH_OPTIONS; ++i) {
     status_[i] = option(c, OptionId("status", i).text);
     auto_[i] = option(c, OptionId("auto", i).text);
@@ -70,6 +73,7 @@ void DeskTile::create(const tessera::TileContext &c) {
     cicon_[k] = ui::label(cblock_[k], Font::ICON_SMALL, theme::INK);
     cword_[k] = ui::label(cblock_[k], Font::BODY, theme::INK_SOFT);
     lv_obj_set_style_text_align(cword_[k], LV_TEXT_ALIGN_CENTER, 0);
+    if (k == C_DEVICE || k == C_POWER) ui::marquee(cword_[k]);
     show(cblock_[k], false);
   }
   cdot_ = ui::block(cblock_[C_DEVICE], theme::ACCENT);
@@ -103,10 +107,14 @@ void DeskTile::on_state(JsonObjectConst data) {
   }
   picture_on_ = is_on("picture");
   power_on_ = is_on("power");
-  device_on_ = is_on("device");
-  device_name_ = roomy::text(std::string(e["device"]["name"] | ""));
-  // The device is there: "Starting ..." ends with this state, not a second later.
-  if (pulsing_ && !starting_.active(esphome::millis(), device_on_)) pulsing_ = false;
+  const auto read_device = [&e](Device &device, const char *id) {
+    const char *state = e[id]["state"] | "";
+    device.name = roomy::text(std::string(e[id]["name"] | ""));
+    device.update(state);
+    device.starting.active(esphome::millis(), device.on);
+  };
+  read_device(primary_, "device");
+  read_device(sleeper_, "sleep_device");
   update_source_start(esphome::millis());
 
   bool has_status[WITH_OPTIONS]{};
@@ -118,7 +126,25 @@ void DeskTile::on_state(JsonObjectConst data) {
   refresh();
 }
 
+void DeskTile::select_device() {
+  const char *source = sources_.chosen < 0 ? "" : sources_.keys[sources_.chosen].value;
+  const bool paired = !sleeper_.entity.empty();
+  current_ = nullptr;
+  pulsing_ = pulse_lit_ = false;
+  if (paired && sleeper_.entity == primary_.entity) return;
+  switch (computer_for(source, pending_ >= 0, paired, primary_.source.c_str(), sleeper_.source.c_str())) {
+    case Computer::PRIMARY: current_ = &primary_; break;
+    case Computer::SLEEP: current_ = &sleeper_; break;
+    case Computer::NONE: break;
+  }
+  if (current_ && current_->entity.empty()) current_ = nullptr;
+  const uint32_t now = esphome::millis();
+  pulsing_ = current_ && current_->starting.active(now, current_->on);
+  pulse_lit_ = pulsing_ && current_->starting.lit(now);
+}
+
 void DeskTile::refresh() {
+  select_device();
   if (!built_ || needs_relayout(laid_, laid_view_, have(), view_)) build();
   else paint();
 }
@@ -133,8 +159,8 @@ void DeskTile::on_tick(uint32_t) {
   // "Starting ...": the dot of what starts blinks once a second, painted here (no animation of its own). Counted
   // from the tap, so it blinks on a screen whose clock is not set too.
   if (pulsing_) {
-    if (starting_.active(now, device_on_)) {
-      pulse_lit_ = starting_.lit(now);
+    if (current_->starting.active(now, current_->on)) {
+      pulse_lit_ = current_->starting.lit(now);
     } else {
       pulsing_ = false;   // the device is there, or it took too long: the key shows its state again
       paint();
@@ -177,7 +203,7 @@ int DeskTile::auto_index() const {
 }
 
 Have DeskTile::have() const {
-  return Have{sources_.count, !picture_.empty(), !power_.empty(), auto_index() >= 0, !device_.empty(), rows_};
+  return Have{sources_.count, !picture_.empty(), !power_.empty(), auto_index() >= 0, !sleeper_.entity.empty() || current_ != nullptr, rows_};
 }
 
 DeskTile::Ctl DeskTile::ctl_of(Key k) {
@@ -275,7 +301,9 @@ void DeskTile::place_ctl(Ctl k, const Rect &r) {
   // The device's dot is top right, as a source's; its icon and word keep clear of it on both sides.
   const int m = k == C_DEVICE ? ui::px(8) + ui::mm(2) + pad : 0;
   if (k == C_DEVICE) lv_obj_set_pos(cdot_, r.w - ui::px(8) - ui::mm(2), ui::px(8));
-  if (r.h < ih + pad + wh + 2 * pad) {
+  // Narrow 2x2 controls need the full line for the name. A dot only needs space beside the icon.
+  const int spacing = std::min(pad, std::max(0, r.h - ih - wh));
+  if (r.h < ih + wh || (r.w >= ui::mm(28) && r.h < ih + wh + 3 * pad)) {
     // Too low for the icon over the word (the device's row over the whole width): the two side by side, meeting a
     // little left of the middle so a short word balances the icon.
     const int split = r.w / 2 - ih / 2;
@@ -287,13 +315,13 @@ void DeskTile::place_ctl(Ctl k, const Rect &r) {
     lv_obj_set_pos(cword_[k], split + pad, (r.h - wh) / 2);
     return;
   }
-  const int top = (r.h - ih - pad - wh) / 2;
+  const int top = (r.h - ih - spacing - wh) / 2;
   lv_obj_set_width(cicon_[k], r.w - 2 * m);
   lv_obj_set_style_text_align(cicon_[k], LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_pos(cicon_[k], m, top);
-  lv_obj_set_width(cword_[k], r.w - 2 * m);
+  lv_obj_set_width(cword_[k], r.w - 2 * pad);
   lv_obj_set_style_text_align(cword_[k], LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_pos(cword_[k], m, top + ih + pad);
+  lv_obj_set_pos(cword_[k], pad, top + ih + spacing);
 }
 
 void DeskTile::paint() {
@@ -317,18 +345,25 @@ void DeskTile::paint() {
   const bool auto_on = a >= 0 && auto_on_[a];
   // The keys stay grey, the accent is the chosen source's: a switch that is off has a muted icon and says so.
   struct Look { bool off; uint32_t icon; std::string word; };
+  std::string label = plugin_->text("no_device");
+  if (current_) {
+    const bool sleep = current_ == &sleeper_;
+    if (!current_->known) label = plugin_->text("offline");
+    else if (pulsing_) label = plugin_->text(sleep ? "waking" : "starting");
+    else if (current_->name.empty()) label = plugin_->text(sleep ? "sleep_device" : "device");
+    else label = roomy::plain(current_->name);
+  }
   const Look looks[C_COUNT] = {
       {!picture_on_, ICON_EYE, plugin_->text(picture_on_ ? "picture" : "picture_off")},
       {false, ICON_MONITOR, plugin_->text("monitor")},
       {!auto_on, ICON_AUTO, plugin_->text(auto_on ? "auto" : "auto_off")},
       // The device says on with its dot, as a source does, and "Starting ..." with the dot blinking.
-      {false, ICON_POWER,
-       pulsing_ ? plugin_->text("starting") : device_name_.empty() ? std::string("") : roomy::plain(device_name_)},
+      {!current_ || !current_->on, ICON_POWER, label},
   };
   for (int k = 0; k < C_COUNT; ++k) {
     if (!shown_ctl_[k]) continue;
     ui::set_fill(cblock_[k], tessera::Tone::NORMAL, theme::TRACK);
-    ui::set_text(cicon_[k], ui::icon(looks[k].icon));
+    ui::set_text(cicon_[k], k == C_DEVICE && !current_ ? std::string() : ui::icon(looks[k].icon));
     ui::set_color(cicon_[k], looks[k].off ? theme::MUTED : theme::INK);
     ui::set_text(cword_[k], looks[k].word);
     ui::set_color(cword_[k], looks[k].off ? theme::MUTED : theme::INK_SOFT);
@@ -350,7 +385,7 @@ void DeskTile::paint_dots() {
     const bool running = !status_[option].empty() && status_on_[option];
     show(sdot_[i], running || (i == starting_src_ && src_starting_.lit(esphome::millis())));
   }
-  show(cdot_, shown_ctl_[C_DEVICE] && (pulsing_ ? pulse_lit_ : device_on_));
+  show(cdot_, shown_ctl_[C_DEVICE] && (pulsing_ ? pulse_lit_ : current_ && current_->on));
 }
 
 void DeskTile::tap_source(int i) {
@@ -396,16 +431,18 @@ void DeskTile::tap_switch(const tessera::Text &entity, bool on) {
 
 // Off: turn it on and pulse until it is there. On: ask first, on the card. Starting: nothing, it is on its way.
 void DeskTile::tap_device() {
-  if (starting_.active(esphome::millis(), device_on_)) return;
-  const std::string e = roomy::plain(device_);
-  if (e.empty()) return;
-  if (device_on_) {
-    const std::string name = device_name_.empty() ? std::string("") : roomy::plain(device_name_);
-    tessera::open_card(plugin_->plugin_id(), "confirm", e, tile_, name);
+  if (!current_) return;
+  const bool starting = current_->starting.active(esphome::millis(), current_->on);
+  const DeviceAction action = current_->action(starting);
+  if (action == DeviceAction::IGNORE) return;
+  const std::string e = roomy::plain(current_->entity);
+  if (action == DeviceAction::CONFIRM) {
+    const char *card = current_ == &sleeper_ ? "sleep" : "confirm";
+    tessera::open_card(plugin_->plugin_id(), card, e, tile_, roomy::plain(current_->name));
     return;
   }
   if (tessera::action(switch_service(e.c_str(), true), e)) {
-    starting_.begin(esphome::millis());
+    current_->starting.begin(esphome::millis());
     pulsing_ = true;
     pulse_lit_ = true;
     paint();

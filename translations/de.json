@@ -13,11 +13,20 @@
     "shutdown_q": "{name} herunterfahren?",
     "cancel": "Abbrechen",
     "shutdown": "Herunterfahren",
-    "shutdown_q_plain": "Herunterfahren?"
+    "shutdown_q_plain": "Herunterfahren?",
+    "offline": "Unklar",
+    "waking": "Weckt …",
+    "sleep": "Ruhezustand",
+    "sleep_q": "{name} in den Ruhezustand versetzen?",
+    "sleep_q_plain": "Ruhezustand aktivieren?",
+    "device": "Gerät",
+    "sleep_device": "Mac",
+    "no_device": "–",
+    "no_action": "Gerät nicht bereit"
   },
   "app": {
     "name": "Schreibtisch",
-    "summary": "Eine ganze Seite für den Schreibtisch: Monitor aus zeigt große Start-Tasten, Monitor an die Quellen mit Status, Monitor-Tasten, Auto und den PC-Schalter.",
+    "summary": "Quellen und Monitor steuern, PC starten oder herunterfahren und Mac wecken oder schlafen legen.",
     "tile_name": "Schreibtisch",
     "tile_example": "PC, Mac, PS5 und Switch, Monitor, PC",
     "card_name": "Herunterfahren?",
@@ -45,6 +54,13 @@
     "device_hint": "Optional. Ein Schalter für ein Gerät wie den PC: aus schaltet ein Tipp ihn ein, an fragt die Kachel vor dem Ausschalten nach.",
     "group_status": "Welches Gerät läuft",
     "group_auto": "Auto",
-    "group_monitor": "Tasten des Monitors"
+    "group_monitor": "Tasten des Monitors",
+    "computers": "Zweiter Rechner",
+    "device_source": "Quelle zum Herunterfahren",
+    "sleep_source": "Quelle für Ruhezustand",
+    "sleep_device": "Schalter für Ruhezustand",
+    "sleep_card": "Ruhezustand",
+    "source_hint": "Genauer Name aus der Quellenauswahl. Gilt nur mit zweitem Rechner.",
+    "sleep_hint": "Optional. Ein weckt den Rechner, Aus versetzt ihn in den Ruhezustand. Die Gerätetaste folgt dann der Quelle."
   }
 }

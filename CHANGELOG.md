@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 - 2026-12-21
+- Optionally follow the selected computer with one device key. The second switch wakes or sleeps its computer.
+- Separate sleep and shutdown confirmations. Ignore unknown states and block ambiguous source mappings.
+- Leave the sleep switch blank to keep the original device key.
+
 ## 0.6.1 - 2026-12-12
 - Renaming or reordering sources updates their labels and logos even when the number of sources stays the same.
 - Skipping an empty or oversized option no longer shifts the following sources' status dots and Auto switches.

@@ -2,12 +2,12 @@
 
 One full-page tile for a desk. With the monitor off it shows large keys that start a source. With the monitor on it
 shows the sources in a row with a dot for each device that runs, the monitor's keys, an **Auto** key for the chosen
-source and a key for a device such as a PC.
+source and a device key. The key can follow the source to control a PC and a Mac.
 
 - **A source key** runs your script with the option in the field `source` (and in `quelle`, so a script may call its
   field either). Without a script it chooses the option of the select directly.
 - **The device key** turns the device on and says "Starting …" with a blinking dot until the device is there (at most two minutes). A dot on the key says the device is on.
-  While the device is on, the key asks first, on a card: Cancel or Shut down.
+  When the device is on, a confirmation identifies the target and offers Cancel and either Shut down or Sleep.
 - **The view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
   the view shows the row while any source with a state runs.
 
@@ -38,6 +38,26 @@ changing which state and Auto switch belong to the remaining options.
 
 Logos, guessed from the option's name: `windows` (PC), `apple` (Mac), `playstation` (PS), `nintendo-switch` (Switch),
 `xbox`, `linux`. A key without a logo shows its word.
+
+## Two computers on one key
+
+Keep **Device** set to the PC switch. In **Second computer**, choose the Mac switch under **Sleep switch**.
+**Shutdown source** and **Sleep source** must match the select exactly, including case (defaults `PC` and `Mac`).
+Use short, distinct switch names. For consistent dots, choose the same switches in the source status fields.
+
+| Selection | Computer off | Computer on |
+|---|---|---|
+| PC | Start PC | Confirm shutdown of PC |
+| Mac | Wake Mac | Confirm sleep of Mac |
+
+The key sends explicit on and off commands. The Home Assistant switches implement those commands.
+Choosing a source still runs your source script, which may wake a computer and switch the monitor input.
+The computer key operates only its switch. It does not choose HDMI. A single-row tile only shows sources.
+
+A source without a matching computer cannot operate either switch. The same applies during a pending
+script selection or when both mappings collide. Unknown or unavailable switches ignore taps.
+Each computer has its own startup timer. The confirmation stays bound to the computer that opened it.
+See [setup and rollback](docs/COMPUTERS.md).
 
 ## Good to know
 
