@@ -3,7 +3,7 @@
 # and a key that turns a device such as a PC on, and off after a question. Every field is
 # explained in docs/MANIFEST.md of tessera-plugins.
 id: desk_panel
-version: 0.8.0
+version: 0.9.0
 api: "0.31"
 icon: desk
 maintainer: Orishas
@@ -13,7 +13,7 @@ topics: [home, media]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 50
+flash_kb: 62
 
 permissions:
   home_assistant_actions: [script.turn_on, input_select.select_option, select.select_option, switch.turn_on,
@@ -32,12 +32,14 @@ tiles:
     # dot, a note, about 4.0 KB; members (sources, layout, texts, image descriptors, switches that wait) about 3.0 KB.
     # Not in it: each logo's mask, its side squared in bytes (a logo is at most 160 pixels a side). A board with PSRAM
     # keeps the masks there, outside what this number counts; a board without keeps them inside the chip.
-    memory: 9100
+    # Includes the optional two-row menu, its inline confirmation and two extra image descriptors.
+    memory: 14900
     domains: [input_select, select]
     attributes: [options]
     example: tile_example
     preview: { title: "{name}", value: "{state}" }
     options:
+      - { id: power_menu, kind: toggle, label: power_menu, hint: power_menu_hint, default: false }
       - { id: state_rows, kind: toggle, label: state_rows, hint: state_rows_hint, default: false }
       - { id: script, kind: entity, domains: [script], label: script, hint: script_hint }
       - { id: status_1, kind: entity, domains: [binary_sensor, media_player, switch, device_tracker], label: status_1, hint: status_hint, group: group_status }

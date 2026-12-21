@@ -34,6 +34,23 @@ class DeskTile : public tessera::Tile {
   void tap_source(int i);
   void tap_switch(const tessera::Text &entity, bool on);
   void tap_device();
+  void create_menu(lv_obj_t *parent);
+  void paint_menu();
+  void tap_menu(int x, int y);
+  void tick_menu(uint32_t now);
+  void show_menu(bool open);
+  bool menu_open_ = false, menu_enabled_ = false;
+  int confirm_ = -1;
+  uint32_t asked_at_ = 0;
+  PowerLayout menu_layout_{};
+  lv_obj_t *back_{}, *arrow_{}, *title_{}, *input_{}, *question_{};
+  struct MenuRow {
+    lv_obj_t *row{}, *logo{}, *name{}, *dot{}, *state{}, *chip{}, *action{}, *button{}, *word{};
+    lv_image_dsc_t image{};
+    tessera::List<uint8_t> mask;
+    bool sent = false;
+    uint32_t sent_at = 0;
+  } menu_[2];
 
   const tessera::Plugin *plugin_;
   int width_ = 0, height_ = 0, tile_ = -1;

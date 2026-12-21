@@ -11,6 +11,22 @@ source and a device key. The key can follow the source to control a PC and a Mac
 - **The view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
   the view shows the row while any source with a state runs.
 
+## Power menu (optional)
+
+On a tile at least two rows high, assign **Device** (PC) and **Sleep switch** (Mac) to
+different switches. Enable **Power menu**. Enable **Status rows** for the separate control
+captions. The menu replaces only the desk tile. Other tiles remain on the page.
+
+Tap **Power** from any input, including a console. Each row targets its own switch.
+Start or wake takes one tap. Shutdown and sleep ask for confirmation, which expires
+after 30 seconds. Back returns to the desk. A missing switch state disables that row.
+The displayed input is the select's reported value. Menu actions never write to the
+select or call the source script. Automations in Home Assistant can still react to switch changes.
+
+**Rollback:** turn **Power menu** off and save. This preserves the other options, including
+the device key that follows the source. For the original single-switch behavior see below.
+The option defaults to off. A one-row tile retains its source-only layout.
+
 ## Status rows
 
 Enable **Status rows** for separate state labels under Picture, Monitor, Auto and the device.

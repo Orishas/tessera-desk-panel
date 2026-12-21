@@ -11,11 +11,13 @@ tiles:
   - tile: desk
     name: Arbeit
     entity: input_select.monitor_source
-    options: &work { state_rows: true, script: script.show_source, status_1: binary_sensor.pc, status_2: binary_sensor.mac,
+    options: &work { power_menu: true, state_rows: true, script: script.show_source, status_1: binary_sensor.pc, status_2: binary_sensor.mac,
                      status_3: media_player.ps5, auto_1: input_boolean.pc_auto, auto_2: input_boolean.mac_auto,
                      auto_3: input_boolean.ps5_auto, status_4: media_player.switch2,
                      picture: switch.monitor_picture, power: switch.monitor_on, device: switch.pc, sleep_device: switch.mac, sleep_status: sensor.mac_status, device_source: PC, sleep_source: Mac }
     sizes: [2x2, 2x3]
+    # Guition square: Power, PC, confirm. Other shapes may hit different keys.
+    then: [[0.84, 0.595], [0.74, 0.34], [0.75, 0.55]]
   # The bench adds full to every example. Keep the small source sets within its first eight pages.
   - tile: desk
     name: Two sources
@@ -29,7 +31,7 @@ tiles:
   - tile: desk
     name: Arbeit Switch
     entity: input_select.source_switch
-    options: *work
+    options: { <<: *work, power_menu: false }
     sizes: [2x3, 2x1]
   - tile: desk
     name: Unknown choice

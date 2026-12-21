@@ -24,7 +24,16 @@
     "no_device": "–",
     "no_action": "Device not ready",
     "state_on": "On",
-    "state_off": "Off"
+    "state_off": "Off",
+    "power_title": "Power",
+    "power_pair": "PC / Mac",
+    "source_label": "Input",
+    "active": "Active",
+    "start": "Start",
+    "wake": "Wake",
+    "pc": "PC",
+    "mac": "Mac mini",
+    "sent": "Sent"
   },
   "app": {
     "name": "Desk panel",
@@ -67,6 +76,8 @@
     "sleep_status": "Operating state",
     "sleep_status_hint": "Optional text sensor for the second computer, e.g. Active, Display off or Asleep.",
     "state_rows": "Status rows",
-    "state_rows_hint": "Show each control’s state below its name where space allows. Turn off for the classic layout."
+    "state_rows_hint": "Show each control’s state below its name where space allows. Turn off for the classic layout.",
+    "power_menu": "Power menu",
+    "power_menu_hint": "Control both computers independently of the input. Requires two distinct switches and at least two rows. Turn off to restore the previous device key."
   }
 }

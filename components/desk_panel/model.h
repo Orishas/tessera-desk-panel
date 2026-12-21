@@ -19,6 +19,12 @@ enum class View { REST, WORK };
 // SOURCE0 + k is the k-th source (k < 6).
 enum class Key : int { NONE = -1, SOURCE0 = 0, PICTURE = 10, POWER, AUTO, DEVICE };
 struct Rect { int x, y, w, h; };
+struct PowerLayout {
+  Rect back, devices[2], buttons[2];
+  int hit(int x, int y, bool confirming) const;  // 0/1: row or confirmation button, 2: back, -1: gap
+};
+PowerLayout power_layout(int width, int height, int gap);
+bool menu_available(bool enabled, int rows, const char *pc, const char *mac);
 struct Slot { Key key; Rect r; };
 struct Layout { Slot slots[16]; int count = 0; };
 

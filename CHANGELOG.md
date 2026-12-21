@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0 - 2026-12-21
+- Optional in-tile Power menu to control two computers independently of the input. Confirm shutdown or sleep without changing the source. Disable the option to restore the former key.
+
 ## 0.8.0 - 2026-12-21
 - Add optional status rows and keep the Auto position stable across sources. Existing layouts stay classic.
 

@@ -1,8 +1,36 @@
 #include "model.h"
 #include <cstring>
+#include <algorithm>
 #include <initializer_list>
 
 namespace esphome::desk_panel {
+
+bool menu_available(bool enabled, int rows, const char *pc, const char *mac) {
+  return enabled && rows >= 2 && *pc && *mac && strcmp(pc, mac) != 0;
+}
+
+PowerLayout power_layout(int w, int h, int gap) {
+  PowerLayout l{};
+  const int header = h / 5;
+  l.back = {0, 0, std::min(w / 5, header + gap), header};
+  const int row = (h - header - 2 * gap) / 2;
+  const int half = (w - gap) / 2;
+  for (int i = 0; i < 2; ++i) {
+    l.devices[i] = {0, header + gap + i * (row + gap), w, row};
+    l.buttons[i] = {i * (half + gap), h - row, half, row};
+  }
+  return l;
+}
+
+int PowerLayout::hit(int x, int y, bool confirming) const {
+  auto inside = [x, y](const Rect &r) {
+    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+  };
+  if (inside(back)) return 2;
+  for (int i = 0; i < 2; ++i)
+    if (inside(confirming ? buttons[i] : devices[i])) return i;
+  return -1;
+}
 
 Computer computer_for(const char *source, bool pending, bool paired, const char *primary, const char *sleep) {
   if (!paired) return Computer::PRIMARY;  // Original layouts have one independent device key.

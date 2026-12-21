@@ -24,7 +24,16 @@
     "no_device": "–",
     "no_action": "Gerät nicht bereit",
     "state_on": "An",
-    "state_off": "Aus"
+    "state_off": "Aus",
+    "power_title": "Power",
+    "power_pair": "PC / Mac",
+    "source_label": "Quelle",
+    "active": "Aktiv",
+    "start": "Starten",
+    "wake": "Aufwecken",
+    "pc": "PC",
+    "mac": "Mac mini",
+    "sent": "Gesendet"
   },
   "app": {
     "name": "Schreibtisch",
@@ -67,6 +76,8 @@
     "sleep_status": "Betriebszustand",
     "sleep_status_hint": "Optionaler Textsensor für den zweiten Rechner. Zeigt z. B. Aktiv, Display aus oder Ruhezustand an.",
     "state_rows": "Statuszeilen",
-    "state_rows_hint": "Zeigt den Zustand unter jeder Bedientaste, wenn Platz ist. Ausschalten für die klassische Ansicht."
+    "state_rows_hint": "Zeigt den Zustand unter jeder Bedientaste, wenn Platz ist. Ausschalten für die klassische Ansicht.",
+    "power_menu": "Power-Menü",
+    "power_menu_hint": "PC und Mac unabhängig von der Quelle steuern. Zwei verschiedene Schalter und mindestens zwei Kachelzeilen erforderlich. Ausschalten für die bisherige Gerätetaste."
   }
 }

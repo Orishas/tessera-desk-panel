@@ -92,6 +92,8 @@ void DeskTile::create(const tessera::TileContext &c) {
   lv_obj_set_width(note_, width_);
   lv_obj_set_style_text_align(note_, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_pos(note_, 0, (height_ - ui::line_height(Font::BODY)) / 2);
+  menu_enabled_ = menu_available(c.options["power_menu"] | false, rows_, primary_.entity.c_str(), sleeper_.entity.c_str());
+  if (menu_enabled_) create_menu(c.parent);
   build();
 }
 
@@ -176,6 +178,7 @@ void DeskTile::on_tick(uint32_t) {
     pending_ = -1;
     refresh();   // the chosen source is the select's again: its Auto key may come or go
   }
+  if (menu_enabled_) tick_menu(now);
   if (!pulsing_ && starting_src_ < 0) return;
   // "Starting ...": the dot of what starts blinks once a second, painted here (no animation of its own). Counted
   // from the tap, so it blinks on a screen whose clock is not set too.
@@ -200,6 +203,7 @@ void DeskTile::update_source_start(uint32_t now) {
 void DeskTile::on_tap() {
   const tessera::Point p = tessera::tap_point();
   if (p.x < 0 || entity_.empty()) return;
+  if (menu_open_) return tap_menu(p.x, p.y);
   const Key k = hit(layout_, p.x, p.y);
   const int ki = int(k);
   if (ki >= int(Key::SOURCE0) && ki < int(Key::SOURCE0) + MAX_SOURCES) return tap_source(ki);
@@ -215,7 +219,7 @@ void DeskTile::on_tap() {
       if (a >= 0 && (!rows_enabled_ || auto_known_[a])) tap_switch(auto_[a], auto_on_[a]);
       return;
     }
-    case Key::DEVICE: return tap_device();
+    case Key::DEVICE: return menu_enabled_ ? show_menu(true) : tap_device();
     default: return;
   }
 }
@@ -266,8 +270,8 @@ void DeskTile::build() {
       }
     }
   }
-  for (int i = 0; i < MAX_SOURCES; ++i) show(sblock_[i], shown_src_[i]);
-  for (int k = 0; k < C_COUNT; ++k) show(cblock_[k], shown_ctl_[k]);
+  for (int i = 0; i < MAX_SOURCES; ++i) show(sblock_[i], !menu_open_ && shown_src_[i]);
+  for (int k = 0; k < C_COUNT; ++k) show(cblock_[k], !menu_open_ && shown_ctl_[k]);
   paint();
 }
 
@@ -361,6 +365,7 @@ void DeskTile::place_ctl(Ctl k, const Rect &r) {
 }
 
 void DeskTile::paint() {
+  if (menu_open_) return paint_menu();
   const int on = active();
   for (int i = 0; i < MAX_SOURCES; ++i) {
     if (!shown_src_[i]) continue;
@@ -406,6 +411,10 @@ void DeskTile::paint() {
       states[C_DEVICE] = state_word(true, current_->on);
     }
   }
+  if (menu_enabled_) {
+    label = plugin_->text("power_title");
+    states[C_DEVICE] = plugin_->text("power_pair");
+  }
   const bool picture_row = rows_enabled_ && detail_fits_[C_PICTURE];
   const bool auto_row = rows_enabled_ && detail_fits_[C_AUTO];
   const Look looks[C_COUNT] = {
@@ -428,11 +437,20 @@ void DeskTile::paint() {
         ui::set_color(detail_[k], rows_enabled_ ? theme::INK : theme::INK_SOFT);
       }
     }
-    ui::set_fill(cblock_[k], tessera::Tone::NORMAL, theme::TRACK);
-    ui::set_text(cicon_[k], k == C_DEVICE && !current_ ? std::string() : ui::icon(looks[k].icon));
-    ui::set_color(cicon_[k], looks[k].off ? theme::MUTED : theme::INK);
+    const bool menu_key = menu_enabled_ && k == C_DEVICE;
+    if (menu_key) {
+      set_style_color(cblock_[k], LV_STYLE_BG_COLOR, lv_color_mix(ui::color(theme::ACCENT), ui::color(theme::TRACK), 54));
+    } else {
+      ui::set_fill(cblock_[k], tessera::Tone::NORMAL, theme::TRACK);
+    }
+    ui::set_text(cicon_[k], k == C_DEVICE && !menu_key && !current_ ? std::string() : ui::icon(looks[k].icon));
+    if (menu_key) {
+      set_style_color(cicon_[k], LV_STYLE_TEXT_COLOR, lv_color_mix(ui::color(theme::ACCENT), ui::color(theme::INK), 122));
+    } else {
+      ui::set_color(cicon_[k], looks[k].off ? theme::MUTED : theme::INK);
+    }
     ui::set_text(cword_[k], looks[k].word);
-    ui::set_color(cword_[k], looks[k].off ? theme::MUTED : theme::INK_SOFT);
+    ui::set_color(cword_[k], menu_key ? theme::INK : looks[k].off ? theme::MUTED : theme::INK_SOFT);
   }
   ui::set_fill(cdot_, tessera::Tone::NORMAL, theme::ACCENT);
   paint_dots();
@@ -451,7 +469,7 @@ void DeskTile::paint_dots() {
     const bool running = !status_[option].empty() && status_on_[option];
     show(sdot_[i], running || (i == starting_src_ && src_starting_.lit(esphome::millis())));
   }
-  show(cdot_, shown_ctl_[C_DEVICE] && (pulsing_ ? pulse_lit_ : current_ && current_->on));
+  show(cdot_, !menu_enabled_ && shown_ctl_[C_DEVICE] && (pulsing_ ? pulse_lit_ : current_ && current_->on));
 }
 
 void DeskTile::tap_source(int i) {

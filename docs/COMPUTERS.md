@@ -21,6 +21,16 @@ Network wake needs a sleeping machine that accepts wake packets. Test with the c
 
 ## Acceptance checks
 
+With **Power menu** enabled on a 2×2 tile, test with simulated switches first.
+
+- Select Mac. Open Power and choose PC. Cancel once. Confirm on the next attempt. Expect only the PC off action.
+- Select PC and repeat with the Mac sleep row. Expect only the Mac off action.
+- On a console input, check that start and wake target their respective switches and keep that input.
+- Check that the input label follows external changes and the pending question still names the original target.
+- Confirm that a switch becoming unavailable prevents its action. A prompt also expires after 30 seconds.
+
+With **Power menu** disabled, test the original device key.
+
 - With the second switch empty, verify the existing device key on each source.
 - Configure both switches. With PC selected, tap the active PC, read the prompt and cancel. Check the same for Mac.
 - Check the target after a source change. A console or an ambiguous mapping must never send a computer command.
@@ -31,7 +41,8 @@ Network wake needs a sleeping machine that accepts wake packets. Test with the c
 
 ## Rollback
 
-Clear **Sleep switch** and save the layout to recover the single device key. The unknown-state guard remains.
+Turn **Power menu** off and save to restore the previous source-aware key without losing either assignment.
+Turn **Status rows** off to restore compact labels. Clear **Sleep switch** and save the layout to recover the single device key. The unknown-state guard remains.
 For an exact rollback, clear the new options first, restore the previous plugin source and rebuild and flash
 the screen with its original Tessera version and layout. The baseline for this change is
 [v0.6.1](https://github.com/Orishas/tessera-desk-panel/tree/v0.6.1).

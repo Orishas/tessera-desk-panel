@@ -336,7 +336,44 @@ static void test_device_hit_matrix() {
   }
 }
 
+static void test_power_menu() {
+  assert(menu_available(true, 2, "switch.pc", "switch.mac"));
+  assert(!menu_available(false, 2, "switch.pc", "switch.mac"));
+  assert(!menu_available(true, 1, "switch.pc", "switch.mac"));
+  assert(!menu_available(true, 2, "switch.pc", ""));
+  assert(!menu_available(true, 2, "", "switch.mac"));
+  assert(!menu_available(true, 2, "switch.pc", "switch.pc"));
+
+  for (auto size : {Rect{0, 0, 302, 110}, Rect{0, 0, 448, 253}, Rect{0, 0, 448, 377},
+                    Rect{0, 0, 450, 770}, Rect{0, 0, 1000, 690}}) {
+    const auto menu = power_layout(size.w, size.h, 8);
+    for (bool confirm : {false, true}) {
+      assert(menu.hit(1, 1, confirm) == 2);
+      assert(menu.hit(menu.back.w, 1, confirm) == -1);
+      assert(menu.hit(-1, 1, confirm) == -1);
+      assert(menu.hit(size.w, size.h, confirm) == -1);
+      for (int i = 0; i < 2; ++i) {
+        const auto r = confirm ? menu.buttons[i] : menu.devices[i];
+        assert(r.w > 0 && r.h > 0 && r.x + r.w <= size.w && r.y + r.h <= size.h);
+        assert(menu.hit(r.x, r.y, confirm) == i);
+        assert(menu.hit(r.x + r.w - 1, r.y + r.h - 1, confirm) == i);
+        assert(menu.hit(r.x + r.w, r.y, confirm) == -1);
+        assert(menu.hit(r.x, r.y + r.h, confirm) == -1);
+      }
+    }
+    assert(menu.hit(size.w / 2, size.h - 3, true) == -1);
+    assert(menu.hit(size.w / 2, menu.devices[0].y, true) == -1);
+  }
+  // 480 square panel, PC shutdown with Mac selected; no source is part of menu hit testing.
+  const auto m = power_layout(448, 253, 8);
+  assert(m.hit(340, 107, false) == 0);
+  assert(m.hit(340, 206, false) == 1);
+  assert(m.hit(340, 206, true) == 1);
+  assert(m.hit(95, 206, true) == 0);
+}
+
 int main() {
+  test_power_menu();
   test_independent_computers();
   test_device_hit_matrix();
   test_computer_key();
