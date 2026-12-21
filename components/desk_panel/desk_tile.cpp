@@ -41,6 +41,7 @@ void DeskTile::create(const tessera::TileContext &c) {
   power_ = option(c, "power");
   primary_.entity = option(c, "device");
   primary_.source = option(c, "device_source");
+  shutdown_script_ = option(c, "mac_shutdown");
   sleeper_.entity = option(c, "sleep_device");
   sleeper_.source = option(c, "sleep_source");
   for (int i = 0; i < WITH_OPTIONS; ++i) {
@@ -131,6 +132,7 @@ void DeskTile::on_state(JsonObjectConst data) {
     device.update(state);
     device.starting.active(esphome::millis(), device.on);
   };
+  shutdown_ready_ = shutdown_available(shutdown_script_.c_str(), script_.c_str(), e["mac_shutdown"]["state"] | "");
   read_device(primary_, "device");
   read_device(sleeper_, "sleep_device");
   if (has_sleep_state_) {

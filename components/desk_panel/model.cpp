@@ -9,6 +9,11 @@ bool menu_available(bool enabled, int rows, const char *pc, const char *mac) {
   return enabled && rows >= 2 && *pc && *mac && strcmp(pc, mac) != 0;
 }
 
+bool shutdown_available(const char *script, const char *source_script, const char *state) {
+  return strncmp(script, "script.", 7) == 0 && script[7] && strcmp(script, source_script) != 0 &&
+         strcmp(state, "off") == 0;
+}
+
 PowerLayout power_layout(int w, int h, int gap) {
   PowerLayout l{};
   const int header = h / 5;
@@ -22,11 +27,12 @@ PowerLayout power_layout(int w, int h, int gap) {
   return l;
 }
 
-int PowerLayout::hit(int x, int y, bool confirming) const {
+int PowerLayout::hit(int x, int y, bool confirming, bool alternative) const {
   auto inside = [x, y](const Rect &r) {
     return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
   };
   if (inside(back)) return 2;
+  if (confirming && alternative && inside(devices[0])) return 3;
   for (int i = 0; i < 2; ++i)
     if (inside(confirming ? buttons[i] : devices[i])) return i;
   return -1;

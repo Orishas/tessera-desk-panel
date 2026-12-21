@@ -19,6 +19,22 @@ The switches are examples. Select your existing entities. Assign both status dot
 A Mac switch based on display status may report off when the computer is still working with its display asleep.
 Network wake needs a sleeping machine that accepts wake packets. Test with the computer asleep.
 
+## Optional shutdown script
+
+Select a dedicated script for **Mac shutdown (optional)**. Use the script to request an orderly OS shutdown.
+For example, the following condition rejects accidental manual runs without the variable supplied by
+the confirmed menu action. It is an accident guard, not authentication. Also verify the actual Mac state
+and shortcut availability inside the script, and restrict direct access to shortcut commands.
+
+```yaml
+- condition: template
+  value_template: "{{ desk_action | default('') == 'shutdown' }}"
+```
+
+The normal sleep prompt offers a secondary action only while the shutdown script is idle.
+Choosing it opens a separate shutdown question. Cancel, Back and timeout send nothing.
+Clear the optional script to restore sleep only. Turning off the entire Power menu also hides shutdown.
+
 ## Acceptance checks
 
 With **Power menu** enabled on a 2×2 tile, test with simulated switches first.

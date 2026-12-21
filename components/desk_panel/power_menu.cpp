@@ -43,6 +43,14 @@ void DeskTile::create_menu(lv_obj_t *parent) {
   input_ = line(parent, width_ / 2, head.h / 2, width_ / 2 - gap, LV_TEXT_ALIGN_RIGHT);
   question_ = line(parent, gap, menu_layout_.devices[0].y + menu_layout_.devices[0].h / 2,
                    width_ - 2 * gap, LV_TEXT_ALIGN_CENTER);
+  if (!shutdown_script_.empty()) {
+    const auto r = menu_layout_.devices[0];
+    alternative_ = key_block(parent);
+    place(alternative_, r);
+    alternative_word_ = line(alternative_, gap, r.h / 2, r.w - 2 * gap, LV_TEXT_ALIGN_CENTER);
+    ui::set_text(alternative_word_, plugin_->text("instead"));
+    show(alternative_, false);
+  }
   for (int i = 0; i < 2; ++i) {
     auto &m = menu_[i];
     const Rect r = menu_layout_.devices[i], b = menu_layout_.buttons[i];
@@ -89,6 +97,8 @@ void DeskTile::create_menu(lv_obj_t *parent) {
 
 void DeskTile::show_menu(bool open) {
   menu_open_ = open;
+  shutdown_prompt_ = false;
+  show(alternative_, false);
   confirm_ = -1;
   show(back_, open);
   show(title_, open);
@@ -111,7 +121,17 @@ void DeskTile::paint_menu() {
   ui::set_color(arrow_, theme::INK);
   ui::set_fill(back_, Tone::NORMAL, theme::TRACK);
   if (confirm_ >= 0 && (!(confirm_ ? sleeper_ : primary_).on || now - asked_at_ >= CONFIRM_MS)) confirm_ = -1;
-  show(question_, confirm_ >= 0);
+  if (shutdown_prompt_ && !shutdown_ready_) confirm_ = -1;
+  if (confirm_ < 0) shutdown_prompt_ = false;
+  const bool offer = offer_shutdown();
+  show(question_, confirm_ >= 0 && !offer);
+  show(alternative_, offer);
+  ui::set_text(title_, offer ? (sleeper_.name.empty() ? std::string(plugin_->text("mac")) : roomy::plain(sleeper_.name))
+                             : std::string(plugin_->text("power_title")));
+  if (offer) {
+    ui::set_fill(alternative_, Tone::NORMAL, theme::TRACK);
+    ui::set_color(alternative_word_, theme::INK_SOFT);
+  }
   for (int i = 0; i < 2; ++i) {
     auto &m = menu_[i];
     auto &d = i ? sleeper_ : primary_;
@@ -120,14 +140,15 @@ void DeskTile::paint_menu() {
     show(m.button, confirm_ >= 0);
     if (confirm_ >= 0) {
       if (confirm_ == i) {
-        std::string q = plugin_->text(i ? "sleep_q" : "shutdown_q");
+        std::string q = plugin_->text(shutdown_prompt_ ? "mac_shutdown_q" : i ? "sleep_q" : "shutdown_q");
         const auto at = q.find("{name}");
         if (at != std::string::npos) q.replace(at, 6, name);
         ui::set_text(question_, q);
         ui::set_color(question_, theme::INK);
       }
-      ui::set_text(m.word, plugin_->text(!i ? "cancel" : confirm_ ? "sleep" : "shutdown"));
-      ui::set_fill(m.button, !i ? Tone::NORMAL : confirm_ ? Tone::ACCENT : Tone::ALERT, theme::TRACK);
+      const bool sleep = confirm_ == 1 && !shutdown_prompt_;
+      ui::set_text(m.word, plugin_->text(!i ? "cancel" : sleep ? "sleep" : "shutdown"));
+      ui::set_fill(m.button, !i ? Tone::NORMAL : sleep ? Tone::ACCENT : Tone::ALERT, theme::TRACK);
       ui::set_color(m.word, i ? theme::ON_ACCENT : theme::INK);
       continue;
     }
@@ -167,18 +188,36 @@ void DeskTile::tick_menu(uint32_t now) {
 }
 
 void DeskTile::tap_menu(int x, int y) {
-  const int key = menu_layout_.hit(x, y, confirm_ >= 0);
+  const int key = menu_layout_.hit(x, y, confirm_ >= 0, offer_shutdown());
   if (key < 0) return;
   if (confirm_ < 0 && key == 2) return show_menu(false);
   const uint32_t now = esphome::millis();
   if (confirm_ >= 0) {
     const int target = confirm_;
     auto &d = target ? sleeper_ : primary_;
-    if (key == 1 && now - asked_at_ < 400) return;  // Ignore a double tap on the sleep row.
+    if ((key == 1 || key == 3) && now - asked_at_ < 400) return;
+    if (key == 3 && now - asked_at_ < CONFIRM_MS && d.known && d.on && !menu_[target].sent) {
+      shutdown_prompt_ = true;
+      asked_at_ = now;
+      return paint_menu();
+    }
+    const bool shutdown = shutdown_prompt_;
+    shutdown_prompt_ = false;
     confirm_ = -1;
     if (key == 1 && now - asked_at_ < CONFIRM_MS && d.known && d.on && !menu_[target].sent) {
-      const auto e = roomy::plain(d.entity);
-      if (tessera::action(switch_service(e.c_str(), false), e)) {
+      bool sent = false;
+      if (shutdown) {
+        // Never fall back to sleep if the script becomes unavailable.
+        if (target == 1 && shutdown_ready_) {
+          JsonDocument fields;
+          fields["variables"]["desk_action"] = "shutdown";
+          sent = tessera::action("script.turn_on", roomy::plain(shutdown_script_), fields);
+        }
+      } else {
+        const auto e = roomy::plain(d.entity);
+        sent = tessera::action(switch_service(e.c_str(), false), e);
+      }
+      if (sent) {
         menu_[target].sent = true;
         menu_[target].sent_at = now;
       }

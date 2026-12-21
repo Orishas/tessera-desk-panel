@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.0 - 2026-12-21
+- Offer an optional Mac shutdown script behind a second confirmation in the Power menu. Sleep remains the standard action.
+
 ## 0.9.0 - 2026-12-21
 - Optional in-tile Power menu to control two computers independently of the input. Confirm shutdown or sleep without changing the source. Disable the option to restore the former key.
 

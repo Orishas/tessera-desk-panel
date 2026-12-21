@@ -33,7 +33,9 @@
     "wake": "Wake",
     "pc": "PC",
     "mac": "Mac mini",
-    "sent": "Sent"
+    "sent": "Sent",
+    "instead": "Shut down instead …",
+    "mac_shutdown_q": "Shut down {name} completely?"
   },
   "app": {
     "name": "Desk panel",
@@ -78,6 +80,8 @@
     "state_rows": "Status rows",
     "state_rows_hint": "Show each control’s state below its name where space allows. Turn off for the classic layout.",
     "power_menu": "Power menu",
-    "power_menu_hint": "Control both computers independently of the input. Requires two distinct switches and at least two rows. Turn off to restore the previous device key."
+    "power_menu_hint": "Control both computers independently of the input. Requires two distinct switches and at least two rows. Turn off to restore the previous device key.",
+    "mac_shutdown": "Mac shutdown (optional)",
+    "mac_shutdown_hint": "Separate script for the Power menu. Sleep remains the default. Leave empty to hide shutdown."
   }
 }

@@ -27,6 +27,17 @@ select or call the source script. Automations in Home Assistant can still react 
 the device key that follows the source. For the original single-switch behavior see below.
 The option defaults to off. A one-row tile retains its source-only layout.
 
+### Optional Mac shutdown
+
+Assign a dedicated Home Assistant script under **Mac shutdown (optional)**. Leave this field
+empty for sleep only. The normal Mac action still opens the sleep prompt. Choose **Shut down
+instead …**, then explicitly confirm shutdown. The menu calls only the assigned script with
+the variable `desk_action: shutdown`. It never uses the sleep switch for shutdown.
+The script must be idle and the Mac switch must report on. Keep the script separate from
+the source script. The shortcut or script may also be callable outside Tessera. Protect those
+paths separately. Wake from full shutdown is not guaranteed. The state shown is supplied by
+Home Assistant, which may not distinguish shutdown from sleep.
+
 ## Status rows
 
 Enable **Status rows** for separate state labels under Picture, Monitor, Auto and the device.

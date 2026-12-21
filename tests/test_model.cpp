@@ -337,6 +337,11 @@ static void test_device_hit_matrix() {
 }
 
 static void test_power_menu() {
+  assert(shutdown_available("script.mac_shutdown", "script.source", "off"));
+  for (auto state : {"", "unknown", "unavailable", "on"})
+    assert(!shutdown_available("script.mac_shutdown", "script.source", state));
+  for (auto script : {"", "script.", "script.source", "switch.mac"})
+    assert(!shutdown_available(script, "script.source", "off"));
   assert(menu_available(true, 2, "switch.pc", "switch.mac"));
   assert(!menu_available(false, 2, "switch.pc", "switch.mac"));
   assert(!menu_available(true, 1, "switch.pc", "switch.mac"));
@@ -367,6 +372,10 @@ static void test_power_menu() {
   // 480 square panel, PC shutdown with Mac selected; no source is part of menu hit testing.
   const auto m = power_layout(448, 253, 8);
   assert(m.hit(340, 107, false) == 0);
+  assert(m.hit(340, 107, true) == -1);
+  assert(m.hit(340, 107, true, true) == 3);
+  assert(m.hit(340, 206, true, true) == 1);
+  assert(m.hit(95, 206, true, true) == 0);
   assert(m.hit(340, 206, false) == 1);
   assert(m.hit(340, 206, true) == 1);
   assert(m.hit(95, 206, true) == 0);

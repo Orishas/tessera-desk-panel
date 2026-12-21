@@ -40,6 +40,10 @@ class DeskTile : public tessera::Tile {
   void tick_menu(uint32_t now);
   void show_menu(bool open);
   bool menu_open_ = false, menu_enabled_ = false;
+  tessera::Text shutdown_script_;
+  bool shutdown_ready_ = false, shutdown_prompt_ = false;
+  lv_obj_t *alternative_{}, *alternative_word_{};
+  bool offer_shutdown() const { return confirm_ == 1 && !shutdown_prompt_ && shutdown_ready_; }
   int confirm_ = -1;
   uint32_t asked_at_ = 0;
   PowerLayout menu_layout_{};

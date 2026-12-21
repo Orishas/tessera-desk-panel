@@ -33,7 +33,9 @@
     "wake": "Aufwecken",
     "pc": "PC",
     "mac": "Mac mini",
-    "sent": "Gesendet"
+    "sent": "Gesendet",
+    "instead": "Stattdessen herunterfahren …",
+    "mac_shutdown_q": "{name} ganz ausschalten?"
   },
   "app": {
     "name": "Schreibtisch",
@@ -78,6 +80,8 @@
     "state_rows": "Statuszeilen",
     "state_rows_hint": "Zeigt den Zustand unter jeder Bedientaste, wenn Platz ist. Ausschalten für die klassische Ansicht.",
     "power_menu": "Power-Menü",
-    "power_menu_hint": "PC und Mac unabhängig von der Quelle steuern. Zwei verschiedene Schalter und mindestens zwei Kachelzeilen erforderlich. Ausschalten für die bisherige Gerätetaste."
+    "power_menu_hint": "PC und Mac unabhängig von der Quelle steuern. Zwei verschiedene Schalter und mindestens zwei Kachelzeilen erforderlich. Ausschalten für die bisherige Gerätetaste.",
+    "mac_shutdown": "Mac herunterfahren (optional)",
+    "mac_shutdown_hint": "Separates Skript für das Power-Menü. Ruhezustand bleibt Standard. Leer lassen, um Herunterfahren auszublenden."
   }
 }
