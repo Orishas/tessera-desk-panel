@@ -35,7 +35,8 @@
     "mac": "Mac mini",
     "sent": "Sent",
     "instead": "Shut down instead …",
-    "mac_shutdown_q": "Shut down {name} completely?"
+    "mac_shutdown_q": "Shut down {name} completely?",
+    "power_up": "Power on"
   },
   "app": {
     "name": "Desk panel",
@@ -82,6 +83,8 @@
     "power_menu": "Power menu",
     "power_menu_hint": "Control both computers independently of the input. Requires two distinct switches and at least two rows. Turn off to restore the previous device key.",
     "mac_shutdown": "Mac shutdown (optional)",
-    "mac_shutdown_hint": "Separate script for the Power menu. Sleep remains the default. Leave empty to hide shutdown."
+    "mac_shutdown_hint": "Separate script for the Power menu. Sleep remains the default. Leave empty to hide shutdown.",
+    "mac_start": "Mac cold start (optional)",
+    "mac_start_hint": "Dedicated start script for Off. Sleep uses normal wake. Requires the operating state sensor."
   }
 }

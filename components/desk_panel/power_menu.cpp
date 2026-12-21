@@ -121,6 +121,7 @@ void DeskTile::paint_menu() {
   ui::set_color(arrow_, theme::INK);
   ui::set_fill(back_, Tone::NORMAL, theme::TRACK);
   if (confirm_ >= 0 && (!(confirm_ ? sleeper_ : primary_).on || now - asked_at_ >= CONFIRM_MS)) confirm_ = -1;
+  if (confirm_ == 1 && mac_route_ == MacRoute::BLOCK) confirm_ = -1;
   if (shutdown_prompt_ && !shutdown_ready_) confirm_ = -1;
   if (confirm_ < 0) shutdown_prompt_ = false;
   const bool offer = offer_shutdown();
@@ -153,10 +154,14 @@ void DeskTile::paint_menu() {
       continue;
     }
     const bool starting = d.starting.active(now, d.on);
-    const bool ready = d.known && !starting && !m.sent;
+    const bool blocked = i && mac_route_ == MacRoute::BLOCK;
+    const bool restore = i && mac_route_ == MacRoute::RESTORE;
+    const bool ready = d.known && !starting && !m.sent && !blocked;
     std::string state = plugin_->text(!d.known ? "offline" : d.on ? "active" : i ? "sleep" : "state_off");
     if (i && d.known && has_sleep_state_) state = roomy::plain(sleep_status_);
-    const char *action = !d.known ? "no_device" : m.sent ? "sent" : starting ? (i ? "waking" : "starting")
+    const char *action = !d.known ? "no_device" : m.sent ? "sent"
+                         : starting ? (i && !restore && !blocked ? "waking" : "starting")
+                         : blocked ? "no_device" : restore ? "power_up"
                          : d.on ? (i ? "sleep" : "shutdown") : (i ? "wake" : "start");
     ui::set_fill(m.row, Tone::NORMAL, theme::TRACK);
     set_style_color(m.logo, LV_STYLE_IMAGE_RECOLOR, ui::color(theme::INK));
@@ -225,7 +230,7 @@ void DeskTile::tap_menu(int x, int y) {
     return paint_menu();
   }
   auto &d = key ? sleeper_ : primary_;
-  if (menu_[key].sent) return;
+  if (menu_[key].sent || (key == 1 && mac_route_ == MacRoute::BLOCK)) return;
   switch (d.action(d.starting.active(now, d.on))) {
     case DeviceAction::IGNORE: return;
     case DeviceAction::CONFIRM:
@@ -234,7 +239,13 @@ void DeskTile::tap_menu(int x, int y) {
       break;
     case DeviceAction::START: {
       const auto e = roomy::plain(d.entity);
-      if (tessera::action(switch_service(e.c_str(), true), e)) d.starting.begin(now);
+      if (key == 1 && mac_route_ == MacRoute::RESTORE) {
+        JsonDocument fields;
+        fields["variables"]["desk_action"] = "power_on";
+        if (tessera::action("script.turn_on", roomy::plain(start_script_), fields)) d.starting.begin(now);
+      } else if (tessera::action(switch_service(e.c_str(), true), e)) {
+        d.starting.begin(now);
+      }
       break;
     }
   }

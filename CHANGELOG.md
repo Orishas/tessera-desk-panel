@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.0 - 2026-12-21
+- Optional dedicated Mac cold-start script for confirmed off status. Sleep and wake keep using the Mac switch. Block ambiguous states.
+
 ## 0.10.0 - 2026-12-21
 - Offer an optional Mac shutdown script behind a second confirmation in the Power menu. Sleep remains the standard action.
 

@@ -41,6 +41,7 @@ void DeskTile::create(const tessera::TileContext &c) {
   power_ = option(c, "power");
   primary_.entity = option(c, "device");
   primary_.source = option(c, "device_source");
+  start_script_ = option(c, "mac_start");
   shutdown_script_ = option(c, "mac_shutdown");
   sleeper_.entity = option(c, "sleep_device");
   sleeper_.source = option(c, "sleep_source");
@@ -140,6 +141,12 @@ void DeskTile::on_state(JsonObjectConst data) {
     sleep_status_ = roomy::text(!*state || !strcmp(state, "unknown") || !strcmp(state, "unavailable") ||
                               strlen(state) > 64 ? plugin_->text("offline") : std::string(state));
   }
+  const char *start_state = e["mac_start"]["state"] | "";
+  const bool distinct = start_script_ != shutdown_script_;
+  const bool start_ready = distinct && shutdown_available(start_script_.c_str(), script_.c_str(), start_state);
+  shutdown_ready_ &= distinct || start_script_.empty();
+  const bool busy = !strcmp(start_state, "on") || !strcmp(e["mac_shutdown"]["state"] | "", "on");
+  mac_route_ = mac_route(!start_script_.empty(), sleeper_.known, sleeper_.on, sleep_status_.c_str(), start_ready, busy);
   update_source_start(esphome::millis());
 
   bool has_status[WITH_OPTIONS]{};

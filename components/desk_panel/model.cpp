@@ -9,6 +9,18 @@ bool menu_available(bool enabled, int rows, const char *pc, const char *mac) {
   return enabled && rows >= 2 && *pc && *mac && strcmp(pc, mac) != 0;
 }
 
+MacRoute mac_route(bool configured, bool known, bool on, const char *status, bool ready, bool busy) {
+  if (!configured) return MacRoute::NORMAL;
+  if (!known || busy || !status) return MacRoute::BLOCK;
+  if (on) {
+    return !strcmp(status, "Aktiv") || !strcmp(status, "Display aus") ||
+           !strcmp(status, "Active") || !strcmp(status, "Display off") ? MacRoute::NORMAL : MacRoute::BLOCK;
+  }
+  if (!strcmp(status, "Aus") || !strcmp(status, "Off")) return ready ? MacRoute::RESTORE : MacRoute::BLOCK;
+  if (!strcmp(status, "Ruhezustand") || !strcmp(status, "Sleep") || !strcmp(status, "Asleep")) return MacRoute::NORMAL;
+  return MacRoute::BLOCK;
+}
+
 bool shutdown_available(const char *script, const char *source_script, const char *state) {
   return strncmp(script, "script.", 7) == 0 && script[7] && strcmp(script, source_script) != 0 &&
          strcmp(state, "off") == 0;

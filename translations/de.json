@@ -35,7 +35,8 @@
     "mac": "Mac mini",
     "sent": "Gesendet",
     "instead": "Stattdessen herunterfahren …",
-    "mac_shutdown_q": "{name} ganz ausschalten?"
+    "mac_shutdown_q": "{name} ganz ausschalten?",
+    "power_up": "Einschalten"
   },
   "app": {
     "name": "Schreibtisch",
@@ -82,6 +83,8 @@
     "power_menu": "Power-Menü",
     "power_menu_hint": "PC und Mac unabhängig von der Quelle steuern. Zwei verschiedene Schalter und mindestens zwei Kachelzeilen erforderlich. Ausschalten für die bisherige Gerätetaste.",
     "mac_shutdown": "Mac herunterfahren (optional)",
-    "mac_shutdown_hint": "Separates Skript für das Power-Menü. Ruhezustand bleibt Standard. Leer lassen, um Herunterfahren auszublenden."
+    "mac_shutdown_hint": "Separates Skript für das Power-Menü. Ruhezustand bleibt Standard. Leer lassen, um Herunterfahren auszublenden.",
+    "mac_start": "Mac einschalten (optional)",
+    "mac_start_hint": "Eigenes Startskript bei „Aus“. Bei „Ruhezustand“ wird der Mac wie gewohnt geweckt. Erfordert den Betriebszustand."
   }
 }

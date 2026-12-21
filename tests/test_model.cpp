@@ -337,6 +337,22 @@ static void test_device_hit_matrix() {
 }
 
 static void test_power_menu() {
+  assert(mac_route(false, true, false, "Aus", false, false) == MacRoute::NORMAL);
+  for (auto off : {"Aus", "Off"}) {
+    assert(mac_route(true, true, false, off, true, false) == MacRoute::RESTORE);
+    assert(mac_route(true, true, false, off, false, false) == MacRoute::BLOCK);
+    assert(mac_route(true, true, true, off, true, false) == MacRoute::BLOCK);
+    assert(mac_route(true, false, false, off, true, false) == MacRoute::BLOCK);
+    assert(mac_route(true, true, false, off, true, true) == MacRoute::BLOCK);
+  }
+  for (auto sleep : {"Ruhezustand", "Sleep", "Asleep"})
+    assert(mac_route(true, true, false, sleep, false, false) == MacRoute::NORMAL);
+  for (auto state : {"Aktiv", "Display aus", "Active", "Display off"}) {
+    assert(mac_route(true, true, true, state, true, false) == MacRoute::NORMAL);
+    assert(mac_route(true, true, false, state, true, false) == MacRoute::BLOCK);
+  }
+  for (auto state : {"Unklar", "", "unknown", "unavailable", "Startet", "Einschlafen"})
+    assert(mac_route(true, true, false, state, true, false) == MacRoute::BLOCK);
   assert(shutdown_available("script.mac_shutdown", "script.source", "off"));
   for (auto state : {"", "unknown", "unavailable", "on"})
     assert(!shutdown_available("script.mac_shutdown", "script.source", state));

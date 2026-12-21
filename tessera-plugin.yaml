@@ -3,7 +3,7 @@
 # and a key that turns a device such as a PC on, and off after a question. Every field is
 # explained in docs/MANIFEST.md of tessera-plugins.
 id: desk_panel
-version: 0.10.0
+version: 0.11.0
 api: "0.31"
 icon: desk
 maintainer: Orishas
@@ -13,7 +13,7 @@ topics: [home, media]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 65
+flash_kb: 67
 
 permissions:
   home_assistant_actions: [script.turn_on, input_select.select_option, select.select_option, switch.turn_on,
@@ -33,7 +33,7 @@ tiles:
     # Not in it: each logo's mask, its side squared in bytes (a logo is at most 160 pixels a side). A board with PSRAM
     # keeps the masks there, outside what this number counts; a board without keeps them inside the chip.
     # Includes the optional two-row menu, its inline confirmation and two extra image descriptors.
-    memory: 15700
+    memory: 16000
     domains: [input_select, select]
     attributes: [options]
     example: tile_example
@@ -60,5 +60,6 @@ tiles:
       - { id: device_source, kind: text, label: device_source, hint: source_hint, group: computers, default: "PC" }
       - { id: sleep_source, kind: text, label: sleep_source, hint: source_hint, group: computers, default: "Mac" }
       - { id: sleep_device, kind: entity, domains: [switch], label: sleep_device, hint: sleep_hint, group: computers }
+      - { id: mac_start, kind: entity, domains: [script], label: mac_start, hint: mac_start_hint, group: computers }
       - { id: mac_shutdown, kind: entity, domains: [script], label: mac_shutdown, hint: mac_shutdown_hint, group: computers }
       - { id: sleep_status, kind: entity, domains: [sensor], label: sleep_status, hint: sleep_status_hint, group: computers }

@@ -38,6 +38,17 @@ the source script. The shortcut or script may also be callable outside Tessera. 
 paths separately. Wake from full shutdown is not guaranteed. The state shown is supplied by
 Home Assistant, which may not distinguish shutdown from sleep.
 
+### Optional Mac cold start
+
+Assign **Mac cold start (optional)** to a separate Home Assistant script and configure **Operating state**.
+In the Power menu, the off switch with `Aus` or `Off` offers **Power on** and sends the script
+`desk_action: power_on`. With `Ruhezustand`, `Sleep` or `Asleep` the same switch uses normal wake.
+For an on switch the accepted states are `Aktiv`, `Display aus`, `Active` and `Display off`.
+Unknown and inconsistent states block the row. The menu never toggles a mains relay directly.
+The script must check that the outlet is already off, wait the required disconnected time and
+only restore power. Keep the sleep switch separate from the outlet. Clear this field to revert.
+Sleep remains the default. Shutdown and cold start require independently configured scripts.
+
 ## Status rows
 
 Enable **Status rows** for separate state labels under Picture, Monitor, Auto and the device.

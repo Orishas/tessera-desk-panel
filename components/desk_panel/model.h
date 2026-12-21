@@ -19,6 +19,8 @@ enum class View { REST, WORK };
 // SOURCE0 + k is the k-th source (k < 6).
 enum class Key : int { NONE = -1, SOURCE0 = 0, PICTURE = 10, POWER, AUTO, DEVICE };
 struct Rect { int x, y, w, h; };
+enum class MacRoute { NORMAL, RESTORE, BLOCK };
+MacRoute mac_route(bool configured, bool known, bool on, const char *status, bool ready, bool busy);
 bool shutdown_available(const char *script, const char *source_script, const char *state);
 struct PowerLayout {
   Rect back, devices[2], buttons[2];
