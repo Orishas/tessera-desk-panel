@@ -76,11 +76,14 @@ void DeskTile::create(const tessera::TileContext &c) {
     if (k == C_DEVICE || k == C_POWER) ui::marquee(cword_[k]);
     show(cblock_[k], false);
   }
-  if (!option(c, "sleep_status").empty()) {
-    detail_ = ui::label(cblock_[C_DEVICE], Font::BODY, theme::INK_SOFT);
-    lv_obj_set_style_text_align(detail_, LV_TEXT_ALIGN_CENTER, 0);
-    ui::marquee(detail_);
-    show(detail_, false);
+  rows_enabled_ = c.options["state_rows"] | false;
+  has_sleep_state_ = !option(c, "sleep_status").empty();
+  for (int k = 0; k < C_COUNT; ++k) {
+    if (!rows_enabled_ && !(k == C_DEVICE && has_sleep_state_)) continue;
+    detail_[k] = ui::label(cblock_[k], Font::BODY, theme::INK_SOFT);
+    lv_obj_set_style_text_align(detail_[k], LV_TEXT_ALIGN_CENTER, 0);
+    ui::marquee(detail_[k]);
+    show(detail_[k], false);
   }
   cdot_ = ui::block(cblock_[C_DEVICE], theme::ACCENT);
   lv_obj_set_style_radius(cdot_, LV_RADIUS_CIRCLE, 0);
@@ -106,9 +109,16 @@ void DeskTile::on_state(JsonObjectConst data) {
   }
   if (pending_ == sources_.chosen) pending_ = -1;
   JsonObjectConst e = data["entities"];
+  const auto known = [&e](const char *id) {
+    const char *state = e[id]["state"] | "";
+    return !strcmp(state, "on") || !strcmp(state, "off");
+  };
+  picture_known_ = known("picture");
+  power_known_ = known("power");
   const auto is_on = [&e](const char *id) { return strcmp(e[id]["state"] | "", "on") == 0; };
   for (int i = 0; i < WITH_OPTIONS; ++i) {
     status_on_[i] = is_running(e[OptionId("status", i).text]["state"] | "");
+    auto_known_[i] = known(OptionId("auto", i).text);
     auto_on_[i] = is_on(OptionId("auto", i).text);
   }
   picture_on_ = is_on("picture");
@@ -121,7 +131,7 @@ void DeskTile::on_state(JsonObjectConst data) {
   };
   read_device(primary_, "device");
   read_device(sleeper_, "sleep_device");
-  if (detail_) {
+  if (has_sleep_state_) {
     const char *state = e["sleep_status"]["state"] | "";
     sleep_status_ = roomy::text(!*state || !strcmp(state, "unknown") || !strcmp(state, "unavailable") ||
                               strlen(state) > 64 ? plugin_->text("offline") : std::string(state));
@@ -194,11 +204,15 @@ void DeskTile::on_tap() {
   const int ki = int(k);
   if (ki >= int(Key::SOURCE0) && ki < int(Key::SOURCE0) + MAX_SOURCES) return tap_source(ki);
   switch (k) {
-    case Key::PICTURE: return tap_switch(picture_, picture_on_);
-    case Key::POWER: return tap_switch(power_, power_on_);
+    case Key::PICTURE:
+      if (!rows_enabled_ || picture_known_) tap_switch(picture_, picture_on_);
+      return;
+    case Key::POWER:
+      if (!rows_enabled_ || power_known_) tap_switch(power_, power_on_);
+      return;
     case Key::AUTO: {
       const int a = auto_index();
-      if (a >= 0) tap_switch(auto_[a], auto_on_[a]);
+      if (a >= 0 && (!rows_enabled_ || auto_known_[a])) tap_switch(auto_[a], auto_on_[a]);
       return;
     }
     case Key::DEVICE: return tap_device();
@@ -214,7 +228,11 @@ int DeskTile::auto_index() const {
 }
 
 Have DeskTile::have() const {
-  return Have{sources_.count, !picture_.empty(), !power_.empty(), auto_index() >= 0, !sleeper_.entity.empty() || current_ != nullptr, rows_};
+  bool reserve_auto = false;
+  if (rows_enabled_) {
+    for (const auto &item : auto_) reserve_auto |= !item.empty();
+  }
+  return Have{sources_.count, !picture_.empty(), !power_.empty(), reserve_auto || auto_index() >= 0, !sleeper_.entity.empty() || current_ != nullptr, rows_};
 }
 
 DeskTile::Ctl DeskTile::ctl_of(Key k) {
@@ -313,11 +331,11 @@ void DeskTile::place_ctl(Ctl k, const Rect &r) {
   const int m = k == C_DEVICE ? ui::px(8) + ui::mm(2) + pad : 0;
   if (k == C_DEVICE) lv_obj_set_pos(cdot_, r.w - ui::px(8) - ui::mm(2), ui::px(8));
   // Narrow 2x2 controls need the full line for the name. A dot only needs space beside the icon.
-  if (k == C_DEVICE && detail_) {
-    detail_fits_ = r.h >= ih + 2 * wh + 4 * pad;
-    if (detail_fits_) {
-      lv_obj_set_width(detail_, r.w - 2 * pad);
-      lv_obj_set_pos(detail_, pad, (r.h + ih + 2 * pad) / 2);
+  if (detail_[k]) {
+    detail_fits_[k] = r.h >= ih + 2 * wh + (rows_enabled_ ? 2 : 4) * pad;
+    if (detail_fits_[k]) {
+      lv_obj_set_width(detail_[k], r.w - 2 * pad);
+      lv_obj_set_pos(detail_[k], pad, (r.h + ih + 2 * pad) / 2);
     }
   }
   const int spacing = std::min(pad, std::max(0, r.h - ih - wh));
@@ -371,31 +389,45 @@ void DeskTile::paint() {
     else if (current_->name.empty()) label = plugin_->text(sleep ? "sleep_device" : "device");
     else label = roomy::plain(current_->name);
   }
-  if (detail_) {
-    const bool present = current_ == &sleeper_ && current_->known && !pulsing_;
-    const bool stacked = present && detail_fits_;
-    show(detail_, stacked);
-    if (shown_ctl_[C_DEVICE]) {
-      const int offset = stacked ? (ui::line_height(Font::BODY) + ui::px(4)) / 2 : 0;
-      lv_obj_set_style_translate_y(cicon_[C_DEVICE], -offset, 0);
-      lv_obj_set_style_translate_y(cword_[C_DEVICE], -offset, 0);
-    }
-    if (stacked) {
-      ui::set_text(detail_, roomy::plain(sleep_status_));
-      ui::set_color(detail_, theme::INK_SOFT);
-    } else if (present) {
-      label += " · " + roomy::plain(sleep_status_);
+  const auto state_word = [this](bool known, bool on) {
+    return plugin_->text(!known ? "offline" : on ? "state_on" : "state_off");
+  };
+  std::string states[C_COUNT];
+  if (rows_enabled_) {
+    states[C_PICTURE] = state_word(picture_known_, picture_on_);
+    states[C_POWER] = state_word(power_known_, power_on_);
+    states[C_AUTO] = a < 0 ? plugin_->text("no_device") : state_word(auto_known_[a], auto_on);
+  }
+  if (current_ && current_->known && !pulsing_) {
+    if (current_ == &sleeper_ && has_sleep_state_) {
+      if (detail_fits_[C_DEVICE]) states[C_DEVICE] = roomy::plain(sleep_status_);
+      else label += " · " + roomy::plain(sleep_status_);
+    } else if (rows_enabled_) {
+      states[C_DEVICE] = state_word(true, current_->on);
     }
   }
+  const bool picture_row = rows_enabled_ && detail_fits_[C_PICTURE];
+  const bool auto_row = rows_enabled_ && detail_fits_[C_AUTO];
   const Look looks[C_COUNT] = {
-      {!picture_on_, ICON_EYE, plugin_->text(picture_on_ ? "picture" : "picture_off")},
+      {!picture_on_, ICON_EYE, plugin_->text(picture_row || picture_on_ ? "picture" : "picture_off")},
       {false, ICON_MONITOR, plugin_->text("monitor")},
-      {!auto_on, ICON_AUTO, plugin_->text(auto_on ? "auto" : "auto_off")},
+      {!auto_on, ICON_AUTO, plugin_->text(a < 0 && !auto_row ? "no_device" : auto_row || auto_on ? "auto" : "auto_off")},
       // The device says on with its dot, as a source does, and "Starting ..." with the dot blinking.
       {!current_ || !current_->on, ICON_POWER, label},
   };
   for (int k = 0; k < C_COUNT; ++k) {
     if (!shown_ctl_[k]) continue;
+    if (detail_[k]) {
+      const bool stacked = detail_fits_[k] && !states[k].empty();
+      show(detail_[k], stacked);
+      const int offset = stacked ? (ui::line_height(Font::BODY) + ui::px(4)) / 2 : 0;
+      lv_obj_set_style_translate_y(cicon_[k], -offset, 0);
+      lv_obj_set_style_translate_y(cword_[k], -offset, 0);
+      if (stacked) {
+        ui::set_text(detail_[k], states[k]);
+        ui::set_color(detail_[k], rows_enabled_ ? theme::INK : theme::INK_SOFT);
+      }
+    }
     ui::set_fill(cblock_[k], tessera::Tone::NORMAL, theme::TRACK);
     ui::set_text(cicon_[k], k == C_DEVICE && !current_ ? std::string() : ui::icon(looks[k].icon));
     ui::set_color(cicon_[k], looks[k].off ? theme::MUTED : theme::INK);

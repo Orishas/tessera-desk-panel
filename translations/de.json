@@ -22,7 +22,9 @@
     "device": "Gerät",
     "sleep_device": "Mac",
     "no_device": "–",
-    "no_action": "Gerät nicht bereit"
+    "no_action": "Gerät nicht bereit",
+    "state_on": "An",
+    "state_off": "Aus"
   },
   "app": {
     "name": "Schreibtisch",
@@ -63,6 +65,8 @@
     "source_hint": "Genauer Name aus der Quellenauswahl. Gilt nur mit zweitem Rechner.",
     "sleep_hint": "Optional. Ein weckt den Rechner, Aus versetzt ihn in den Ruhezustand. Die Gerätetaste folgt dann der Quelle.",
     "sleep_status": "Betriebszustand",
-    "sleep_status_hint": "Optionaler Textsensor für den zweiten Rechner. Zeigt z. B. Aktiv, Display aus oder Ruhezustand an."
+    "sleep_status_hint": "Optionaler Textsensor für den zweiten Rechner. Zeigt z. B. Aktiv, Display aus oder Ruhezustand an.",
+    "state_rows": "Statuszeilen",
+    "state_rows_hint": "Zeigt den Zustand unter jeder Bedientaste, wenn Platz ist. Ausschalten für die klassische Ansicht."
   }
 }

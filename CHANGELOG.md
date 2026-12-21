@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.0 - 2026-12-21
+- Add optional status rows and keep the Auto position stable across sources. Existing layouts stay classic.
+
 ## 0.7.1 - 2026-12-21
 - Show an optional Home Assistant operating state on the second computer key. Compact layouts scroll the state alongside the name.
 

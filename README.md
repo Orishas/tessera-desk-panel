@@ -11,6 +11,16 @@ source and a device key. The key can follow the source to control a PC and a Mac
 - **The view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
   the view shows the row while any source with a state runs.
 
+## Status rows
+
+Enable **Status rows** for separate state labels under Picture, Monitor, Auto and the device.
+Missing Auto mappings stay in place as a disabled dash. Short keys retain compact labels.
+For a 2×3 page use a 2×2 panel above an independent NAS tile and a switch tile named Speaker.
+These tiles remain usable when the monitor is off. No speaker or NAS actions are added to this plugin.
+
+To revert, turn **Status rows** off. Clear **Sleep switch** and the optional sleep state to restore
+the original fixed device key. The source select and its scripts stay unchanged.
+
 ## Set up
 
 1. In Tessera, open **Plugins**, choose **Add with a link** and paste `https://github.com/Orishas/tessera-desk-panel`.

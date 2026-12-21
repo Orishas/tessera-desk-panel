@@ -22,7 +22,9 @@
     "device": "Device",
     "sleep_device": "Mac",
     "no_device": "–",
-    "no_action": "Device not ready"
+    "no_action": "Device not ready",
+    "state_on": "On",
+    "state_off": "Off"
   },
   "app": {
     "name": "Desk panel",
@@ -63,6 +65,8 @@
     "source_hint": "Exact source name. Used only with a second computer.",
     "sleep_hint": "Optional. On wakes the computer, off puts it to sleep. The device key then follows the source.",
     "sleep_status": "Operating state",
-    "sleep_status_hint": "Optional text sensor for the second computer, e.g. Active, Display off or Asleep."
+    "sleep_status_hint": "Optional text sensor for the second computer, e.g. Active, Display off or Asleep.",
+    "state_rows": "Status rows",
+    "state_rows_hint": "Show each control’s state below its name where space allows. Turn off for the classic layout."
   }
 }
