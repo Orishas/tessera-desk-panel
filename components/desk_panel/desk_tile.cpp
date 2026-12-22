@@ -61,6 +61,10 @@ void DeskTile::create(const tessera::TileContext &c) {
     lv_obj_remove_flag(slogo_[i], LV_OBJ_FLAG_CLICKABLE);
     sword_[i] = ui::label(sblock_[i], Font::BODY, theme::INK_SOFT);
     lv_obj_set_style_text_align(sword_[i], LV_TEXT_ALIGN_CENTER, 0);
+    if (i < 4) {
+      subtitle_[i] = ui::label(sblock_[i], Font::BODY, theme::INK_SOFT);
+      show(subtitle_[i], false);
+    }
     sdot_[i] = ui::block(sblock_[i], theme::ACCENT);
     lv_obj_set_style_radius(sdot_[i], LV_RADIUS_CIRCLE, 0);
     lv_obj_set_size(sdot_[i], ui::mm(2), ui::mm(2));
@@ -121,6 +125,8 @@ void DeskTile::on_state(JsonObjectConst data) {
   power_known_ = known("power");
   const auto is_on = [&e](const char *id) { return strcmp(e[id]["state"] | "", "on") == 0; };
   for (int i = 0; i < WITH_OPTIONS; ++i) {
+    const char *status = e[OptionId("status", i).text]["state"] | "";
+    status_known_[i] = *status && strcmp(status, "unknown") && strcmp(status, "unavailable");
     status_on_[i] = is_running(e[OptionId("status", i).text]["state"] | "");
     auto_known_[i] = known(OptionId("auto", i).text);
     auto_on_[i] = is_on(OptionId("auto", i).text);
@@ -183,6 +189,11 @@ void DeskTile::refresh() {
 
 void DeskTile::on_tick(uint32_t) {
   const uint32_t now = esphome::millis();
+  if (wide_ != use_wide()) {
+    if (menu_open_) show_menu(false);
+    else build();
+  }
+  if (wide_ && ports_->state.compare(0, 2, port_pair_) != 0) paint();
   if (pending_ >= 0 && now - pending_at_ > PENDING_MS) {
     pending_ = -1;
     refresh();   // the chosen source is the select's again: its Auto key may come or go
@@ -206,7 +217,10 @@ void DeskTile::on_tick(uint32_t) {
 void DeskTile::update_source_start(uint32_t now) {
   if (starting_src_ < 0) return;
   const int option = sources_.keys[starting_src_].option;
-  if (!src_starting_.active(now, status_on_[option])) starting_src_ = -1;
+  if (!src_starting_.active(now, status_on_[option])) {
+    starting_src_ = -1;
+    if (wide_ && built_) paint();
+  }
 }
 
 void DeskTile::on_tap() {
@@ -218,7 +232,7 @@ void DeskTile::on_tap() {
   if (ki >= int(Key::SOURCE0) && ki < int(Key::SOURCE0) + MAX_SOURCES) return tap_source(ki);
   switch (k) {
     case Key::PICTURE:
-      if (!rows_enabled_ || picture_known_) tap_switch(picture_, picture_on_);
+      if ((!wide_ || (power_known_ && power_on_)) && (!rows_enabled_ || picture_known_)) tap_switch(picture_, picture_on_);
       return;
     case Key::POWER:
       if (!rows_enabled_ || power_known_) tap_switch(power_, power_on_);
@@ -257,13 +271,22 @@ DeskTile::Ctl DeskTile::ctl_of(Key k) {
   }
 }
 
+bool DeskTile::use_wide() const {
+  // Retain the old layout on short screens and incomplete configurations.
+  return wide_switch_->state && rows_enabled_ && menu_enabled_ && sources_.count == 4 &&
+         !picture_.empty() && !power_.empty() && width_ >= ui::px(388) &&
+         height_ >= ui::px(218) && rows_ >= 2;
+}
+
 void DeskTile::build() {
+  wide_ = use_wide();
   built_ = true;
   const Have h = have();
   laid_ = h;
   laid_view_ = view_;
   const int gap = ui::px(8);
-  layout_ = view_ == View::REST ? layout_rest(width_, height_, h, gap) : layout_work(width_, height_, h, gap);
+  layout_ = wide_ ? layout_wide(width_, height_, ui::px(7)) :
+            view_ == View::REST ? layout_rest(width_, height_, h, gap) : layout_work(width_, height_, h, gap);
   for (bool &s : shown_src_) s = false;
   for (bool &s : shown_ctl_) s = false;
   if (!entity_.empty() && sources_.count > 0) {
@@ -292,7 +315,7 @@ void DeskTile::place_source(int i, const Rect &r) {
   const int lh = ui::line_height(Font::BODY);
   // REST: a large logo, 45 % of the key's shorter side. WORK: as large as the key leaves beside its word. Never
   // more than LOGO_MOST, which bounds its mask.
-  const int room = rest ? std::min(r.w, r.h) * 45 / 100 : std::min(r.w - 2 * pad, r.h - lh - 3 * pad);
+  const int room = wide_ ? std::min(r.h - pad, ui::px(38)) : rest ? std::min(r.w, r.h) * 45 / 100 : std::min(r.w - 2 * pad, r.h - lh - 3 * pad);
   const int side = std::max(0, std::min(room, LOGO_MOST));
   const uint8_t *alpha = side > 0 ? logo_alpha(guess_logo(sources_.keys[i].value).c_str()) : nullptr;
   const int b = ui::px(2);   // the block's border: its children sit inside it
@@ -322,6 +345,22 @@ void DeskTile::place_source(int i, const Rect &r) {
     lv_obj_set_size(slogo_[i], side, side);
   }
   show(slogo_[i], alpha != nullptr);
+  if (i < 4) show(subtitle_[i], wide_);
+  lv_obj_set_style_text_align(sword_[i], wide_ ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
+  ui::set_text(sauto_[i], ui::icon(wide_ ? 0xF012C : ICON_AUTO));
+  if (wide_) {
+    const int mid = r.h / 2 - b, x = alpha ? side + 2 * pad : pad;
+    const int check = ui::line_height(Font::ICON_SMALL);
+    if (alpha) lv_obj_set_pos(slogo_[i], pad, mid - side / 2);
+    lv_obj_set_pos(sword_[i], x, mid - lh);
+    lv_obj_set_pos(subtitle_[i], x, mid);
+    lv_obj_set_width(sword_[i], r.w - x - check - pad);
+    lv_obj_set_width(subtitle_[i], r.w - x - check - pad);
+    lv_obj_set_pos(sauto_[i], r.w - check - pad, mid - check / 2);
+    ui::set_text(sword_[i], sources_.keys[i].value);
+    show(sdot_[i], false);
+    return;
+  }
   lv_obj_set_pos(sword_[i], 0, alpha ? top + side + pad : top);
   lv_obj_set_width(sword_[i], r.w - 2 * b);
   ui::set_text(sword_[i], sources_.keys[i].value);
@@ -373,12 +412,56 @@ void DeskTile::place_ctl(Ctl k, const Rect &r) {
   lv_obj_set_pos(cword_[k], pad, top + ih + spacing);
 }
 
+void DeskTile::paint_wide(int i, bool chosen) {
+  const auto &key = sources_.keys[i];
+  const int n = key.option;
+  const auto device = computer_for(key.value, false, true, primary_.source.c_str(), sleeper_.source.c_str());
+  bool running = status_on_[n], known = status_known_[n];
+  std::string value;
+  if (device != Computer::NONE) {
+    const auto &d = device == Computer::PRIMARY ? primary_ : sleeper_;
+    running = d.on;
+    known = d.known;
+    if (device == Computer::SLEEP && has_sleep_state_) value = roomy::plain(sleep_status_);
+    if ((d.starting.on || starting_src_ == i) && !d.on && known &&
+        (value.empty() || value == plugin_->text("sleep") || value == plugin_->text("state_off")))
+      value = plugin_->text("starting");
+  } else {
+    const auto &ports = ports_->state;
+    const int index = !strcmp(key.value, "PS5") ? 0 : !strcmp(key.value, "Switch 2") ? 1 : -1;
+    if (index >= 0 && ports.size() == 2 && ports[index] >= '1' && ports[index] <= '9')
+      value = plugin_->text("hdmi") + std::string(" ") + ports[index];
+  }
+  if (value.empty()) value = plugin_->text(!known ? "offline" : running ? "active" : "state_off");
+  ui::set_text(subtitle_[i], value);
+  const auto mint = lv_color_mix(ui::tone_color(tessera::Tone::GOOD, theme::ACCENT),
+                                 ui::color(theme::ACCENT), 160);
+  const auto pale = lv_color_mix(mint, ui::color(theme::ON_ACCENT), 150);
+  const auto fill = chosen ? pale : ui::color(theme::TRACK);
+  const auto ink = ui::color(chosen ? theme::INSTRUMENT : theme::INK);
+  set_style_color(sblock_[i], LV_STYLE_BG_COLOR, fill);
+  set_style_color(sblock_[i], LV_STYLE_BORDER_COLOR, fill);
+  set_style_color(slogo_[i], LV_STYLE_IMAGE_RECOLOR, ink);
+  set_style_color(sword_[i], LV_STYLE_TEXT_COLOR, ink);
+  set_style_color(sauto_[i], LV_STYLE_TEXT_COLOR, ink);
+  set_style_color(subtitle_[i], LV_STYLE_TEXT_COLOR, chosen ? ink :
+                  running && known && device != Computer::NONE ?
+                  lv_color_mix(ui::tone_color(tessera::Tone::GOOD, theme::INK), ui::color(theme::INK), 110) :
+                  ui::color(theme::INK_SOFT));
+  show(sauto_[i], chosen);
+}
+
 void DeskTile::paint() {
+  if (wide_) snprintf(port_pair_, sizeof(port_pair_), "%.2s", ports_->state.c_str());
   if (menu_open_) return paint_menu();
   const int on = active();
   for (int i = 0; i < MAX_SOURCES; ++i) {
     if (!shown_src_[i]) continue;
     const bool chosen = source_lit(view_, i, pending_, on);
+    if (wide_) {
+      paint_wide(i, chosen && power_known_ && power_on_);
+      continue;
+    }
     ui::set_fill(sblock_[i], tessera::Tone::NORMAL, chosen ? theme::ACCENT : theme::TRACK);
     // REST: a frame around the source the monitor shows when it comes on.
     const bool framed = source_framed(view_, i, pending_, on);
@@ -424,10 +507,12 @@ void DeskTile::paint() {
     label = plugin_->text("power_title");
     states[C_DEVICE] = plugin_->text("power_pair");
   }
+  const bool disabled = wide_ && (!power_known_ || !power_on_);
+  if (disabled) states[C_PICTURE] = plugin_->text("no_device");
   const bool picture_row = rows_enabled_ && detail_fits_[C_PICTURE];
   const bool auto_row = rows_enabled_ && detail_fits_[C_AUTO];
   const Look looks[C_COUNT] = {
-      {!picture_on_, ICON_EYE, plugin_->text(picture_row || picture_on_ ? "picture" : "picture_off")},
+      {disabled || !picture_on_, ICON_EYE, plugin_->text(picture_row || picture_on_ ? "picture" : "picture_off")},
       {false, ICON_MONITOR, plugin_->text("monitor")},
       {!auto_on, ICON_AUTO, plugin_->text(a < 0 && !auto_row ? "no_device" : auto_row || auto_on ? "auto" : "auto_off")},
       // The device says on with its dot, as a source does, and "Starting ..." with the dot blinking.
@@ -447,12 +532,26 @@ void DeskTile::paint() {
       }
     }
     const bool menu_key = menu_enabled_ && k == C_DEVICE;
-    if (menu_key) {
+    if (wide_ && k == C_POWER && power_known_ && !power_on_) {
+      set_style_color(cblock_[k], LV_STYLE_BG_COLOR,
+                      lv_color_mix(ui::tone_color(tessera::Tone::GOOD, theme::ACCENT), ui::color(theme::TRACK), 80));
+    } else if (menu_key) {
       set_style_color(cblock_[k], LV_STYLE_BG_COLOR, lv_color_mix(ui::color(theme::ACCENT), ui::color(theme::TRACK), 54));
     } else {
       ui::set_fill(cblock_[k], tessera::Tone::NORMAL, theme::TRACK);
     }
     ui::set_text(cicon_[k], k == C_DEVICE && !menu_key && !current_ ? std::string() : ui::icon(looks[k].icon));
+    if (wide_ && !menu_key) {
+      const auto role = k == C_PICTURE && disabled ? theme::MUTED : theme::INK;
+      const auto fg = k == C_POWER && power_known_ && !power_on_
+                        ? lv_color_mix(ui::tone_color(tessera::Tone::GOOD, theme::INK), ui::color(role), 115)
+                        : ui::color(role);
+      set_style_color(cicon_[k], LV_STYLE_TEXT_COLOR, fg);
+      set_style_color(cword_[k], LV_STYLE_TEXT_COLOR, fg);
+      set_style_color(detail_[k], LV_STYLE_TEXT_COLOR, fg);
+      ui::set_text(cword_[k], looks[k].word);
+      continue;
+    }
     if (menu_key) {
       set_style_color(cicon_[k], LV_STYLE_TEXT_COLOR, lv_color_mix(ui::color(theme::ACCENT), ui::color(theme::INK), 122));
     } else {
@@ -472,6 +571,10 @@ void DeskTile::paint() {
 
 // A dot shows while its device runs, and every other second while it starts.
 void DeskTile::paint_dots() {
+  if (wide_) {
+    show(cdot_, false);
+    return;
+  }
   for (int i = 0; i < MAX_SOURCES; ++i) {
     if (!shown_src_[i]) continue;
     const int option = sources_.keys[i].option;

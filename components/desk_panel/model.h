@@ -22,6 +22,9 @@ struct Rect { int x, y, w, h; };
 enum class MacRoute { NORMAL, RESTORE, BLOCK };
 MacRoute mac_route(bool configured, bool known, bool on, const char *status, bool ready, bool busy);
 bool shutdown_available(const char *script, const char *source_script, const char *state);
+inline Rect shutdown_option(Rect row) {
+  return {row.x + row.w / 8, row.y + row.h / 3, row.w - 2 * (row.w / 8), row.h - row.h / 3};
+}
 struct PowerLayout {
   Rect back, devices[2], buttons[2];
   int hit(int x, int y, bool confirming, bool alternative = false) const;  // 0/1: row/button, 2: back, 3: alternative
@@ -68,6 +71,7 @@ struct Have {
            device == o.device && rows == o.rows;
   }
 };
+Layout layout_wide(int w, int h, int gap);
 Layout layout_rest(int w, int h, const Have &have, int gap);
 Layout layout_work(int w, int h, const Have &have, int gap);
 Key hit(const Layout &l, int x, int y);

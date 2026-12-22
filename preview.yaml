@@ -20,6 +20,12 @@ tiles:
     then: [[0.84, 0.595], [0.74, 0.53], [0.5, 0.34], [0.75, 0.55]]
   # The bench adds full to every example. Keep the small source sets within its first eight pages.
   - tile: desk
+    name: Wide standby
+    entity: input_select.monitor_source
+    options: { <<: *work, power: switch.monitor_off }
+    sizes: [2x2]
+    then: [[0.15, 0.54], [0.38, 0.54]]
+  - tile: desk
     name: Two sources
     entity: input_select.source_pair
     options: *all

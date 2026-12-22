@@ -140,6 +140,18 @@ static Layout one_row(int w, int h, int n, int gap) {
   return l;
 }
 
+Layout layout_wide(int w, int h, int gap) {
+  Layout l;
+  const Key sources[] = {Key::SOURCE0, source(1), source(2), source(3)};
+  const Key controls[] = {Key::PICTURE, Key::POWER, Key::AUTO, Key::DEVICE};
+  const int height = (h - 2 * gap) * 66 / 207;
+  row(l, sources, 2, 0, w, height, gap);
+  row(l, sources + 2, 2, height + gap, w, height, gap);
+  const int y = 2 * (height + gap);
+  row(l, controls, 4, y, w, h - y, gap);
+  return l;
+}
+
 Layout layout_rest(int w, int h, const Have &have, int gap) {
   Layout l;
   if (have.sources <= 0) return l;   // nothing shows, so nothing takes a tap

@@ -1,6 +1,6 @@
 # Desk panel
 
-One full-page tile for a desk. With the monitor off it shows large keys that start a source. With the monitor on it
+One desk tile with two layouts. In the original layout, with the monitor off it shows large keys that start a source. With the monitor on it
 shows the sources in a row with a dot for each device that runs, the monitor's keys, an **Auto** key for the chosen
 source and a device key. The key can follow the source to control a PC and a Mac.
 
@@ -8,8 +8,28 @@ source and a device key. The key can follow the source to control a PC and a Mac
   field either). Without a script it chooses the option of the select directly.
 - **The device key** turns the device on and says "Starting …" with a blinking dot until the device is there (at most two minutes). A dot on the key says the device is on.
   When the device is on, a confirmation identifies the target and offers Cancel and either Shut down or Sleep.
-- **The view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
+- **The original view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
   the view shows the row while any source with a state runs.
+
+## Wide keys on a four-source desk
+
+On a roomy tile with four sources, enable **Status rows** and **Power menu**. Assign both
+computers, Picture and Monitor. Wide keys is on by default for this setup. The two rows of
+sources display the computer states. A check identifies the selected input while the monitor
+is on. Smaller tiles and other source counts keep the original layout.
+
+Picture, Monitor, Auto and Power keep their places. Monitor sends only a request to the
+configured monitor switch. Use a switch that wakes just the display if you want to leave the
+computers asleep. Picture is disabled when the monitor is off or its state is unknown.
+The source keys still run the configured script, including any wake actions it defines.
+
+Hold the top bar and open **Settings → Plugins → Desk panel → Wide keys** to switch back.
+This setting is stored per display. No rebuild or tile edits are needed. You can also change it
+in the editor under the plugin's settings for this display.
+
+For sources named exactly `PS5` and `Switch 2`, the optional HDMI setting accepts two digits,
+in that order. For example, `42` labels PS5 as HDMI 4 and Switch 2 as HDMI 2. This only changes
+the labels. Leave the field blank for device states.
 
 ## Power menu (optional)
 

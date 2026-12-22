@@ -1,3 +1,24 @@
 # What a screen gets when it takes this plugin: the component, configured. Tessera includes this file from the screen's
 # <name>.plugins.yaml and adds this plugin's components/ folder as an ESPHome external component.
+switch:
+  - platform: template
+    name: Desk Breite Tasten
+    id: desk_wide
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+text:
+  - platform: template
+    name: Desk Konsolen HDMI
+    id: desk_ports
+    mode: text
+    entity_category: config
+    max_length: 2
+    initial_value: ""
+    restore_value: true
+    optimistic: true
+
 desk_panel:
+  wide: desk_wide
+  ports: desk_ports

@@ -36,7 +36,9 @@
     "sent": "Gesendet",
     "instead": "Stattdessen herunterfahren …",
     "mac_shutdown_q": "{name} ganz ausschalten?",
-    "power_up": "Einschalten"
+    "power_up": "Einschalten",
+    "wide": "Breite Tasten",
+    "hdmi": "HDMI"
   },
   "app": {
     "name": "Schreibtisch",
@@ -85,6 +87,10 @@
     "mac_shutdown": "Mac herunterfahren (optional)",
     "mac_shutdown_hint": "Separates Skript für das Power-Menü. Ruhezustand bleibt Standard. Leer lassen, um Herunterfahren auszublenden.",
     "mac_start": "Mac einschalten (optional)",
-    "mac_start_hint": "Eigenes Startskript bei „Aus“. Bei „Ruhezustand“ wird der Mac wie gewohnt geweckt. Erfordert den Betriebszustand."
+    "mac_start_hint": "Eigenes Startskript bei „Aus“. Bei „Ruhezustand“ wird der Mac wie gewohnt geweckt. Erfordert den Betriebszustand.",
+    "wide": "Breite Tasten",
+    "wide_hint": "Vier Quellen in zwei Reihen mit Power-Menü und Statuszeilen. Aus für die bisherige Ansicht.",
+    "ports": "HDMI für PS5 und Switch 2",
+    "ports_hint": "Zwei Ziffern, z. B. 42 für HDMI 4 und HDMI 2. Leer für Gerätestatus."
   }
 }

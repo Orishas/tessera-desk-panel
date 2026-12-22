@@ -125,11 +125,18 @@ void DeskTile::paint_menu() {
   if (shutdown_prompt_ && !shutdown_ready_) confirm_ = -1;
   if (confirm_ < 0) shutdown_prompt_ = false;
   const bool offer = offer_shutdown();
-  show(question_, confirm_ >= 0 && !offer);
+  show(question_, confirm_ >= 0 && (!offer || wide_));
+  const auto r = menu_layout_.devices[0];
+  const int lh = ui::line_height(Font::BODY);
+  lv_obj_set_y(question_, r.y + ((wide_ && offer ? r.h / 3 : r.h) - lh) / 2);
   show(alternative_, offer);
   ui::set_text(title_, offer ? (sleeper_.name.empty() ? std::string(plugin_->text("mac")) : roomy::plain(sleeper_.name))
                              : std::string(plugin_->text("power_title")));
   if (offer) {
+    const auto area = wide_ ? shutdown_option(r) : r;
+    place(alternative_, area);
+    lv_obj_set_width(alternative_word_, area.w - 2 * ui::px(8));
+    lv_obj_set_y(alternative_word_, (area.h - lh) / 2);
     ui::set_fill(alternative_, Tone::NORMAL, theme::TRACK);
     ui::set_color(alternative_word_, theme::INK_SOFT);
   }
@@ -195,6 +202,10 @@ void DeskTile::tick_menu(uint32_t now) {
 void DeskTile::tap_menu(int x, int y) {
   const int key = menu_layout_.hit(x, y, confirm_ >= 0, offer_shutdown());
   if (key < 0) return;
+  if (wide_ && key == 3) {
+    const auto r = shutdown_option(menu_layout_.devices[0]);
+    if (x < r.x || x >= r.x + r.w || y < r.y || y >= r.y + r.h) return;
+  }
   if (confirm_ < 0 && key == 2) return show_menu(false);
   const uint32_t now = esphome::millis();
   if (confirm_ >= 0) {

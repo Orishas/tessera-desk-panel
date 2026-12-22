@@ -398,6 +398,19 @@ static void test_power_menu() {
 }
 
 int main() {
+  const auto wide = layout_wide(422, 222, 7);
+  assert(wide.count == 8);
+  assert(hit(wide, 320, 32) == Key(int(Key::SOURCE0) + 1));
+  assert(hit(wide, 160, 185) == Key::POWER);
+  assert(hit(wide, 50, 185) == Key::PICTURE);
+  assert(hit(wide, 267, 185) == Key::AUTO);
+  assert(hit(wide, 375, 185) == Key::DEVICE);
+  assert(hit(wide, 210, 32) == Key::NONE);
+  for (int i = 0; i < wide.count; ++i) {
+    auto r = wide.slots[i].r;
+    for (int x = r.x; x < r.x+r.w; ++x)
+      for (int y = r.y; y < r.y+r.h; ++y) assert(hit(wide, x, y) == wide.slots[i].key);
+  }
   test_power_menu();
   test_independent_computers();
   test_device_hit_matrix();

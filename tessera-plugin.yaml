@@ -3,7 +3,7 @@
 # and a key that turns a device such as a PC on, and off after a question. Every field is
 # explained in docs/MANIFEST.md of tessera-plugins.
 id: desk_panel
-version: 0.11.0
+version: 0.12.0
 api: "0.31"
 icon: desk
 maintainer: Orishas
@@ -13,7 +13,11 @@ topics: [home, media]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 67
+flash_kb: 76
+
+settings:
+  - { key: desk_breite_tasten, label: wide, hint: wide_hint }
+  - { key: desk_konsolen_hdmi, label: ports, hint: ports_hint }
 
 permissions:
   home_assistant_actions: [script.turn_on, input_select.select_option, select.select_option, switch.turn_on,
@@ -33,7 +37,7 @@ tiles:
     # Not in it: each logo's mask, its side squared in bytes (a logo is at most 160 pixels a side). A board with PSRAM
     # keeps the masks there, outside what this number counts; a board without keeps them inside the chip.
     # Includes the optional two-row menu, its inline confirmation and two extra image descriptors.
-    memory: 16000
+    memory: 16384
     domains: [input_select, select]
     attributes: [options]
     example: tile_example
