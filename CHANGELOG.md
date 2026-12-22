@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.0 - 2026-12-22
+- Wide four-source keys with persistent monitor controls, independent monitor wake and a reversible on-screen layout setting.
+
 ## 0.11.0 - 2026-12-21
 - Optional dedicated Mac cold-start script for confirmed off status. Sleep and wake keep using the Mac switch. Block ambiguous states.
 

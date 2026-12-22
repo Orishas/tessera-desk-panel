@@ -1,6 +1,7 @@
 #pragma once
 #include "esphome/components/smart_display/plugin_api.h"
 #include "model.h"
+#include "desk_panel.h"
 
 namespace esphome::desk_panel {
 
@@ -9,7 +10,8 @@ namespace esphome::desk_panel {
 // alone; a dot says a device runs, and a switch that is off has a muted icon and says "off".
 class DeskTile : public tessera::Tile {
  public:
-  explicit DeskTile(const tessera::Plugin *plugin) : plugin_(plugin) {}
+  DeskTile(const tessera::Plugin *plugin, switch_::Switch *wide, text::Text *ports)
+      : plugin_(plugin), wide_switch_(wide), ports_(ports) {}
   void create(const tessera::TileContext &c) override;
   void on_state(JsonObjectConst data) override;
   void on_tick(uint32_t epoch) override;
@@ -58,6 +60,13 @@ class DeskTile : public tessera::Tile {
   } menu_[2];
 
   const tessera::Plugin *plugin_;
+  switch_::Switch *wide_switch_;
+  text::Text *ports_;
+  bool wide_ = false, status_known_[WITH_OPTIONS]{};
+  char port_pair_[3]{};
+  lv_obj_t *subtitle_[4]{};
+  bool use_wide() const;
+  void paint_wide(int i, bool chosen);
   int width_ = 0, height_ = 0, tile_ = -1;
   int rows_ = 3;
   tessera::Text entity_, script_, picture_, power_;
