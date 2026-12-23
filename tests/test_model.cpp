@@ -337,7 +337,10 @@ static void test_device_hit_matrix() {
 }
 
 static void test_power_menu() {
-  assert(mac_route(false, true, false, "Aus", false, false) == MacRoute::NORMAL);
+  assert(mac_route(false, true, false, "Aus", false, false) == MacRoute::BLOCK);
+  assert(mac_route(false, true, false, "", false, false) == MacRoute::NORMAL);
+  assert(mac_route(false, true, false, "", false, true) == MacRoute::BLOCK);
+  assert(mac_route(false, true, true, "Sleep", false, false) == MacRoute::BLOCK);
   for (auto off : {"Aus", "Off"}) {
     assert(mac_route(true, true, false, off, true, false) == MacRoute::RESTORE);
     assert(mac_route(true, true, false, off, false, false) == MacRoute::BLOCK);

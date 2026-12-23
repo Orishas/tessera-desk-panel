@@ -1,5 +1,6 @@
 #include "confirm_card.h"
 #include "model.h"
+#include "esphome/core/hal.h"
 #include "parts.h"
 #include <algorithm>
 #include <string>
@@ -17,6 +18,8 @@ static lv_obj_t *button(lv_obj_t *parent, lv_obj_t **word) {
 }
 
 void ConfirmCard::open(const tessera::CardContext &c) {
+  opened_at_ = esphome::millis();
+  ready_ = false;
   entity_ = roomy::text(std::string(c.entity ? c.entity : ""));
   width_ = c.width;
   height_ = c.height;
@@ -52,6 +55,13 @@ void ConfirmCard::on_state(JsonObjectConst data) {
   DeviceState state;
   state.update(target["state"] | "");
   ready_ = state.on;
+  if (sleep_ && !data["entities"].isNull()) {
+    const auto entities = data["entities"];
+    const std::string start = entities["mac_start"]["state"] | "";
+    const std::string stop = entities["mac_shutdown"]["state"] | "";
+    const char *status = entities["sleep_status"]["state"] | "";
+    ready_ &= mac_route(false, state.known, state.on, status, false, start == "on" || stop == "on") == MacRoute::NORMAL;
+  }
   const char *name = target["name"] | "";
   name_ = roomy::text(std::string(name));
   paint();
@@ -74,18 +84,28 @@ void ConfirmCard::paint() {
   ui::set_color(off_word_, ready_ ? theme::ON_ACCENT : theme::MUTED);
 }
 
+void ConfirmCard::on_tick(uint32_t) {
+  if (esphome::millis() - opened_at_ >= CONFIRM_MS) tessera::close_card();
+}
+
 void ConfirmCard::on_tap() {
+  const uint32_t elapsed = esphome::millis() - opened_at_;
+  if (elapsed >= CONFIRM_MS) {
+    tessera::close_card();
+    return;
+  }
   const tessera::Point p = tessera::tap_point();
   if (p.x < 0 || p.y < keys_y_ || p.y >= keys_y_ + key_h_) return;
   if (p.x < key_w_) {
     tessera::close_card();
     return;
   }
-  if (!ready_ || p.x >= width_ || p.x < key_w_ + gap_) return;   // between the two
+  if (elapsed < GUARD_MS || !ready_ || p.x >= width_ || p.x < key_w_ + gap_) return;   // between the two
   const std::string e = roomy::plain(entity_);
   if (e.empty()) return;
   // Not sent (Home Assistant is away): the card stays, so the person sees that nothing happened and can tap again.
   if (tessera::action(switch_service(e.c_str(), false), e)) tessera::close_card();
+  else ui::set_text(question_, plugin_->text("no_response"));
 }
 
 }  // namespace esphome::desk_panel

@@ -10,6 +10,8 @@ class ConfirmCard : public tessera::Card {
   void open(const tessera::CardContext &c) override;
   void on_state(JsonObjectConst data) override;
   void on_theme() override { paint(); }
+  uint32_t opened_at_ = 0;
+  void on_tick(uint32_t) override;
   void on_tap() override;
 
  private:

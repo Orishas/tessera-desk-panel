@@ -9,6 +9,7 @@
     "picture_off": "Picture off",
     "auto": "Auto",
     "auto_off": "Auto off",
+    "no_response": "No response",
     "starting": "Starting …",
     "shutdown_q": "Shut down {name}?",
     "cancel": "Cancel",

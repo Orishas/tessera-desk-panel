@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 - 2026-12-23
+- Guard repeated Power taps, classic confirmations, busy scripts and inconsistent Mac states.
+- Identify the Auto target in standby and wait for source changes. Block unknown controls in both layouts.
+- Refresh timed-out starts even after leaving Power and show missing feedback.
+
 ## 0.12.0 - 2026-12-22
 - Wide four-source keys with persistent monitor controls, independent monitor wake and a reversible on-screen layout setting.
 

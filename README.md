@@ -72,6 +72,8 @@ Sleep remains the default. Shutdown and cold start require independently configu
 ## Status rows
 
 Enable **Status rows** for separate state labels under Picture, Monitor, Auto and the device.
+In wide standby, Auto names the selected source. While a source script is waiting for the select, Auto is disabled.
+Unavailable controls ignore taps even with compact labels. Picture also requires a configured monitor to be on.
 Missing Auto mappings stay in place as a disabled dash. Short keys retain compact labels.
 For a 2×3 page use a 2×2 panel above an independent NAS tile and a switch tile named Speaker.
 These tiles remain usable when the monitor is off. No speaker or NAS actions are added to this plugin.
@@ -129,6 +131,12 @@ The computer key operates only its switch. It does not choose HDMI. A single-row
 A source without a matching computer cannot operate either switch. The same applies during a pending
 script selection or when both mappings collide. Unknown or unavailable switches ignore taps.
 Each computer has its own startup timer. The confirmation stays bound to the computer that opened it.
+Opening Power ignores device taps for 400 ms and repeated taps near the opening point for 3.5 seconds.
+Both confirmation views ignore acceptance for 400 ms and expire after 30 seconds. A running Mac power
+script blocks the Mac row even without a cold-start script. A simple sleep switch still works without a
+status sensor. With a sensor, an explicit off state needs a cold-start script in Power.
+A missing source selection (15 seconds), device start (120 seconds) or Power off response (12 seconds)
+shows “No response” for eight seconds. Check the actual state before retrying.
 See [setup and rollback](docs/COMPUTERS.md).
 
 ## Good to know

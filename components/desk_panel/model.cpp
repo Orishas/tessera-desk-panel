@@ -10,13 +10,14 @@ bool menu_available(bool enabled, int rows, const char *pc, const char *mac) {
 }
 
 MacRoute mac_route(bool configured, bool known, bool on, const char *status, bool ready, bool busy) {
-  if (!configured) return MacRoute::NORMAL;
-  if (!known || busy || !status) return MacRoute::BLOCK;
+  if (!known || busy) return MacRoute::BLOCK;
+  if (!configured && (!status || !*status)) return MacRoute::NORMAL;
+  if (!status) return MacRoute::BLOCK;
   if (on) {
     return !strcmp(status, "Aktiv") || !strcmp(status, "Display aus") ||
            !strcmp(status, "Active") || !strcmp(status, "Display off") ? MacRoute::NORMAL : MacRoute::BLOCK;
   }
-  if (!strcmp(status, "Aus") || !strcmp(status, "Off")) return ready ? MacRoute::RESTORE : MacRoute::BLOCK;
+  if (!strcmp(status, "Aus") || !strcmp(status, "Off")) return configured && ready ? MacRoute::RESTORE : MacRoute::BLOCK;
   if (!strcmp(status, "Ruhezustand") || !strcmp(status, "Sleep") || !strcmp(status, "Asleep")) return MacRoute::NORMAL;
   return MacRoute::BLOCK;
 }
@@ -236,12 +237,19 @@ const char *switch_service(const char *entity, bool on) {
 }
 
 void Starting::begin(uint32_t now_ms) {
+  timeout.shown = false;
   since_ms = now_ms;
   on = true;
 }
 
 bool Starting::active(uint32_t now_ms, bool device_on) {
-  if (on && (device_on || now_ms - since_ms >= STARTING_MS)) on = false;
+  if (device_on) {
+    timeout.shown = false;
+    on = false;
+  } else if (on && now_ms - since_ms >= STARTING_MS) {
+    timeout.begin(now_ms);
+    on = false;
+  }
   return on;
 }
 

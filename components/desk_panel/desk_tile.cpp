@@ -79,7 +79,7 @@ void DeskTile::create(const tessera::TileContext &c) {
     cicon_[k] = ui::label(cblock_[k], Font::ICON_SMALL, theme::INK);
     cword_[k] = ui::label(cblock_[k], Font::BODY, theme::INK_SOFT);
     lv_obj_set_style_text_align(cword_[k], LV_TEXT_ALIGN_CENTER, 0);
-    if (k == C_DEVICE || k == C_POWER) ui::marquee(cword_[k]);
+    ui::marquee(cword_[k]);
     show(cblock_[k], false);
   }
   rows_enabled_ = c.options["state_rows"] | false;
@@ -112,9 +112,10 @@ void DeskTile::on_state(JsonObjectConst data) {
   }
   if (sources_.update(options, data["state"] | "")) {
     // A cached key index may now refer to another device, even with the same number of keys.
-    pending_ = starting_src_ = -1;
+    pending_ = starting_src_ = failed_source_ = -1;
     built_ = false;
   }
+  if (failed_source_ == sources_.chosen) failed_source_ = -1;
   if (pending_ == sources_.chosen) pending_ = -1;
   JsonObjectConst e = data["entities"];
   const auto known = [&e](const char *id) {
@@ -194,11 +195,17 @@ void DeskTile::on_tick(uint32_t) {
     else build();
   }
   if (wide_ && ports_->state.compare(0, 2, port_pair_) != 0) paint();
-  if (pending_ >= 0 && now - pending_at_ > PENDING_MS) {
+  bool redraw = source_error_.expired(now);
+  for (auto &error : switch_error_) redraw |= error.expired(now);
+  if (redraw) paint();
+  if (pending_ >= 0 && now - pending_at_ >= PENDING_MS) {
+    failed_source_ = pending_;
+    source_error_.begin(now);
+    starting_src_ = -1;
     pending_ = -1;
     refresh();   // the chosen source is the select's again: its Auto key may come or go
   }
-  if (menu_enabled_) tick_menu(now);
+  tick_menu(now);
   if (!pulsing_ && starting_src_ < 0) return;
   // "Starting ...": the dot of what starts blinks once a second, painted here (no animation of its own). Counted
   // from the tap, so it blinks on a screen whose clock is not set too.
@@ -218,8 +225,12 @@ void DeskTile::update_source_start(uint32_t now) {
   if (starting_src_ < 0) return;
   const int option = sources_.keys[starting_src_].option;
   if (!src_starting_.active(now, status_on_[option])) {
+    if (src_starting_.timeout.shown) {
+      failed_source_ = starting_src_;
+      source_error_.begin(now);
+    }
     starting_src_ = -1;
-    if (wide_ && built_) paint();
+    if (built_) paint();
   }
 }
 
@@ -232,14 +243,14 @@ void DeskTile::on_tap() {
   if (ki >= int(Key::SOURCE0) && ki < int(Key::SOURCE0) + MAX_SOURCES) return tap_source(ki);
   switch (k) {
     case Key::PICTURE:
-      if ((!wide_ || (power_known_ && power_on_)) && (!rows_enabled_ || picture_known_)) tap_switch(picture_, picture_on_);
+      if ((power_.empty() || (power_known_ && power_on_)) && picture_known_) tap_switch(C_PICTURE, picture_, picture_on_);
       return;
     case Key::POWER:
-      if (!rows_enabled_ || power_known_) tap_switch(power_, power_on_);
+      if (power_known_) tap_switch(C_POWER, power_, power_on_);
       return;
     case Key::AUTO: {
       const int a = auto_index();
-      if (a >= 0 && (!rows_enabled_ || auto_known_[a])) tap_switch(auto_[a], auto_on_[a]);
+      if (a >= 0 && auto_known_[a]) tap_switch(C_AUTO, auto_[a], auto_on_[a]);
       return;
     }
     case Key::DEVICE: return menu_enabled_ ? show_menu(true) : tap_device();
@@ -248,14 +259,14 @@ void DeskTile::on_tap() {
 }
 
 int DeskTile::auto_index() const {
-  const int i = active();
-  if (i < 0) return -1;
+  const int i = sources_.chosen;
+  if (pending_ >= 0 || i < 0) return -1;
   const int option = sources_.keys[i].option;
   return auto_[option].empty() ? -1 : option;
 }
 
 Have DeskTile::have() const {
-  bool reserve_auto = false;
+  bool reserve_auto = pending_ >= 0 && laid_.autokey;
   if (rows_enabled_) {
     for (const auto &item : auto_) reserve_auto |= !item.empty();
   }
@@ -426,6 +437,7 @@ void DeskTile::paint_wide(int i, bool chosen) {
     if ((d.starting.on || starting_src_ == i) && !d.on && known &&
         (value.empty() || value == plugin_->text("sleep") || value == plugin_->text("state_off")))
       value = plugin_->text("starting");
+    if (d.error.shown || d.starting.timeout.shown) value = plugin_->text("no_response");
   } else {
     const auto &ports = ports_->state;
     const int index = !strcmp(key.value, "PS5") ? 0 : !strcmp(key.value, "Switch 2") ? 1 : -1;
@@ -433,6 +445,7 @@ void DeskTile::paint_wide(int i, bool chosen) {
       value = plugin_->text("hdmi") + std::string(" ") + ports[index];
   }
   if (value.empty()) value = plugin_->text(!known ? "offline" : running ? "active" : "state_off");
+  if (source_error_.shown && failed_source_ == i) value = plugin_->text("no_response");
   ui::set_text(subtitle_[i], value);
   const auto mint = lv_color_mix(ui::tone_color(tessera::Tone::GOOD, theme::ACCENT),
                                  ui::color(theme::ACCENT), 160);
@@ -466,6 +479,8 @@ void DeskTile::paint() {
     // REST: a frame around the source the monitor shows when it comes on.
     const bool framed = source_framed(view_, i, pending_, on);
     set_style_color(sblock_[i], LV_STYLE_BORDER_COLOR, ui::color(chosen || framed ? theme::ACCENT : theme::TRACK));
+    ui::set_text(sword_[i], source_error_.shown && failed_source_ == i ? std::string(plugin_->text("no_response"))
+                                                                        : std::string(sources_.keys[i].value));
     ui::set_color(sword_[i], chosen ? theme::ON_ACCENT : theme::INK_SOFT);
     set_style_color(slogo_[i], LV_STYLE_IMAGE_RECOLOR, ui::color(chosen ? theme::ON_ACCENT : theme::INK));
     ui::set_fill(sdot_[i], tessera::Tone::NORMAL, chosen ? theme::ON_ACCENT : theme::ACCENT);
@@ -481,7 +496,8 @@ void DeskTile::paint() {
   std::string label = plugin_->text("no_device");
   if (current_) {
     const bool sleep = current_ == &sleeper_;
-    if (!current_->known) label = plugin_->text("offline");
+    if (current_->error.shown || current_->starting.timeout.shown) label = plugin_->text("no_response");
+    else if (!current_->known) label = plugin_->text("offline");
     else if (pulsing_) label = plugin_->text(sleep ? "waking" : "starting");
     else if (current_->name.empty()) label = plugin_->text(sleep ? "sleep_device" : "device");
     else label = roomy::plain(current_->name);
@@ -494,6 +510,8 @@ void DeskTile::paint() {
     states[C_PICTURE] = state_word(picture_known_, picture_on_);
     states[C_POWER] = state_word(power_known_, power_on_);
     states[C_AUTO] = a < 0 ? plugin_->text("no_device") : state_word(auto_known_[a], auto_on);
+    if (wide_ && a >= 0 && (!power_known_ || !power_on_))
+      states[C_AUTO] = std::string(sources_.keys[sources_.chosen].value) + " · " + states[C_AUTO];
   }
   if (current_ && current_->known && !pulsing_) {
     if (current_ == &sleeper_ && has_sleep_state_) {
@@ -507,11 +525,11 @@ void DeskTile::paint() {
     label = plugin_->text("power_title");
     states[C_DEVICE] = plugin_->text("power_pair");
   }
-  const bool disabled = wide_ && (!power_known_ || !power_on_);
+  const bool disabled = !power_.empty() && (!power_known_ || !power_on_);
   if (disabled) states[C_PICTURE] = plugin_->text("no_device");
   const bool picture_row = rows_enabled_ && detail_fits_[C_PICTURE];
   const bool auto_row = rows_enabled_ && detail_fits_[C_AUTO];
-  const Look looks[C_COUNT] = {
+  Look looks[C_COUNT] = {
       {disabled || !picture_on_, ICON_EYE, plugin_->text(picture_row || picture_on_ ? "picture" : "picture_off")},
       {false, ICON_MONITOR, plugin_->text("monitor")},
       {!auto_on, ICON_AUTO, plugin_->text(a < 0 && !auto_row ? "no_device" : auto_row || auto_on ? "auto" : "auto_off")},
@@ -520,6 +538,7 @@ void DeskTile::paint() {
   };
   for (int k = 0; k < C_COUNT; ++k) {
     if (!shown_ctl_[k]) continue;
+    if (switch_error_[k].shown) looks[k].word = plugin_->text("no_response");
     if (detail_[k]) {
       const bool stacked = detail_fits_[k] && !states[k].empty();
       show(detail_[k], stacked);
@@ -600,8 +619,13 @@ void DeskTile::tap_source(int i) {
   } else {
     sent = wished = tessera::wish(roomy::plain(entity_), tessera::Wish::OPTION, value);
   }
-  if (sent) {
-    const uint32_t now = esphome::millis();
+  const uint32_t now = esphome::millis();
+  if (!sent) {
+    failed_source_ = i;
+    source_error_.begin(now);
+    paint();
+  } else {
+    failed_source_ = -1;
     if (!wished) {
       pending_ = i;
       pending_at_ = now;
@@ -619,15 +643,19 @@ void DeskTile::tap_source(int i) {
 
 // A switch or an input boolean, wished the other way: on_state has the new state at once, and the old one again when
 // Home Assistant refuses or does not answer. Nothing is painted here.
-void DeskTile::tap_switch(const tessera::Text &entity, bool on) {
+void DeskTile::tap_switch(Ctl control, const tessera::Text &entity, bool on) {
   const std::string e = roomy::plain(entity);
   if (e.empty()) return;
-  tessera::wish(e, tessera::Wish::ON_OFF, on ? "off" : "on");
+  switch_error_[control].shown = false;
+  if (!tessera::wish(e, tessera::Wish::ON_OFF, on ? "off" : "on")) {
+    switch_error_[control].begin(esphome::millis());
+    paint();
+  }
 }
 
 // Off: turn it on and pulse until it is there. On: ask first, on the card. Starting: nothing, it is on its way.
 void DeskTile::tap_device() {
-  if (!current_) return;
+  if (!current_ || (current_ == &sleeper_ && mac_route_ != MacRoute::NORMAL)) return;
   const bool starting = current_->starting.active(esphome::millis(), current_->on);
   const DeviceAction action = current_->action(starting);
   if (action == DeviceAction::IGNORE) return;
@@ -638,9 +666,13 @@ void DeskTile::tap_device() {
     return;
   }
   if (tessera::action(switch_service(e.c_str(), true), e)) {
+    current_->error.shown = false;
     current_->starting.begin(esphome::millis());
     pulsing_ = true;
     pulse_lit_ = true;
+    paint();
+  } else {
+    current_->error.begin(esphome::millis());
     paint();
   }
 }

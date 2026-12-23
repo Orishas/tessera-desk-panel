@@ -34,7 +34,7 @@ class DeskTile : public tessera::Tile {
   void place_ctl(Ctl k, const Rect &r);
   void update_source_start(uint32_t now);
   void tap_source(int i);
-  void tap_switch(const tessera::Text &entity, bool on);
+  void tap_switch(Ctl control, const tessera::Text &entity, bool on);
   void tap_device();
   void create_menu(lv_obj_t *parent);
   void paint_menu();
@@ -48,7 +48,11 @@ class DeskTile : public tessera::Tile {
   lv_obj_t *alternative_{}, *alternative_word_{};
   bool offer_shutdown() const { return confirm_ == 1 && !shutdown_prompt_ && shutdown_ready_; }
   int confirm_ = -1;
-  uint32_t asked_at_ = 0;
+  uint32_t asked_at_ = 0, opened_at_ = 0;
+  int open_x_ = 0, open_y_ = 0;
+  Notice source_error_;
+  int failed_source_ = -1;
+  Notice switch_error_[C_COUNT];
   PowerLayout menu_layout_{};
   lv_obj_t *back_{}, *arrow_{}, *title_{}, *input_{}, *question_{};
   struct MenuRow {
@@ -74,6 +78,7 @@ class DeskTile : public tessera::Tile {
   struct Device : DeviceState {
     tessera::Text entity, name, source;
     Starting starting;
+    Notice error;
   };
   Device primary_, sleeper_;
   tessera::Text sleep_status_;

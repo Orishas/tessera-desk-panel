@@ -10,7 +10,6 @@ namespace ui = tessera::ui;
 using tessera::Font;
 using tessera::Tone;
 
-static constexpr uint32_t CONFIRM_MS = 30000;
 static constexpr uint32_t SENT_MS = 12000;
 
 static void place(lv_obj_t *obj, Rect r) {
@@ -96,6 +95,12 @@ void DeskTile::create_menu(lv_obj_t *parent) {
 }
 
 void DeskTile::show_menu(bool open) {
+  if (open) {
+    const auto point = tessera::tap_point();
+    open_x_ = point.x;
+    open_y_ = point.y;
+    opened_at_ = esphome::millis();
+  }
   menu_open_ = open;
   shutdown_prompt_ = false;
   show(alternative_, false);
@@ -163,10 +168,11 @@ void DeskTile::paint_menu() {
     const bool starting = d.starting.active(now, d.on);
     const bool blocked = i && mac_route_ == MacRoute::BLOCK;
     const bool restore = i && mac_route_ == MacRoute::RESTORE;
-    const bool ready = d.known && !starting && !m.sent && !blocked;
+    const bool failed = d.error.shown || d.starting.timeout.shown;
+    const bool ready = d.known && !starting && !m.sent && !blocked && !failed;
     std::string state = plugin_->text(!d.known ? "offline" : d.on ? "active" : i ? "sleep" : "state_off");
     if (i && d.known && has_sleep_state_) state = roomy::plain(sleep_status_);
-    const char *action = !d.known ? "no_device" : m.sent ? "sent"
+    const char *action = failed ? "no_response" : !d.known ? "no_device" : m.sent ? "sent"
                          : starting ? (i && !restore && !blocked ? "waking" : "starting")
                          : blocked ? "no_device" : restore ? "power_up"
                          : d.on ? (i ? "sleep" : "shutdown") : (i ? "wake" : "start");
@@ -190,13 +196,16 @@ void DeskTile::tick_menu(uint32_t now) {
   for (int i = 0; i < 2; ++i) {
     auto &m = menu_[i];
     auto &d = i ? sleeper_ : primary_;
-    if (m.sent && (!d.on || now - m.sent_at >= SENT_MS)) {
+    changed |= d.error.expired(now);
+    changed |= d.starting.timeout.expired(now);
+    if (m.sent && ((d.known && !d.on) || now - m.sent_at >= SENT_MS)) {
+      if (!d.known || d.on) d.error.begin(now);
       m.sent = false;
       changed = true;
     }
     if (d.starting.on && !d.starting.active(now, d.on)) changed = true;
   }
-  if (menu_open_ && changed) paint_menu();
+  if (changed) refresh();
 }
 
 void DeskTile::tap_menu(int x, int y) {
@@ -208,10 +217,14 @@ void DeskTile::tap_menu(int x, int y) {
   }
   if (confirm_ < 0 && key == 2) return show_menu(false);
   const uint32_t now = esphome::millis();
+  // The Power key lies under the Mac row. Reject a repeated touch at the opening point.
+  const uint32_t elapsed = now - opened_at_;
+  if (confirm_ < 0 && (elapsed < GUARD_MS ||
+      (elapsed < 3500 && std::abs(x - open_x_) <= ui::px(16) && std::abs(y - open_y_) <= ui::px(16)))) return;
   if (confirm_ >= 0) {
     const int target = confirm_;
     auto &d = target ? sleeper_ : primary_;
-    if ((key == 1 || key == 3) && now - asked_at_ < 400) return;
+    if ((key == 1 || key == 3) && now - asked_at_ < GUARD_MS) return;
     if (key == 3 && now - asked_at_ < CONFIRM_MS && d.known && d.on && !menu_[target].sent) {
       shutdown_prompt_ = true;
       asked_at_ = now;
@@ -233,7 +246,9 @@ void DeskTile::tap_menu(int x, int y) {
         const auto e = roomy::plain(d.entity);
         sent = tessera::action(switch_service(e.c_str(), false), e);
       }
-      if (sent) {
+      if (!sent) d.error.begin(now);
+      else {
+        d.error.shown = false;
         menu_[target].sent = true;
         menu_[target].sent_at = now;
       }
@@ -241,7 +256,7 @@ void DeskTile::tap_menu(int x, int y) {
     return paint_menu();
   }
   auto &d = key ? sleeper_ : primary_;
-  if (menu_[key].sent || (key == 1 && mac_route_ == MacRoute::BLOCK)) return;
+  if (menu_[key].sent || d.error.shown || d.starting.timeout.shown || (key == 1 && mac_route_ == MacRoute::BLOCK)) return;
   switch (d.action(d.starting.active(now, d.on))) {
     case DeviceAction::IGNORE: return;
     case DeviceAction::CONFIRM:
@@ -250,13 +265,17 @@ void DeskTile::tap_menu(int x, int y) {
       break;
     case DeviceAction::START: {
       const auto e = roomy::plain(d.entity);
+      bool sent;
       if (key == 1 && mac_route_ == MacRoute::RESTORE) {
         JsonDocument fields;
         fields["variables"]["desk_action"] = "power_on";
-        if (tessera::action("script.turn_on", roomy::plain(start_script_), fields)) d.starting.begin(now);
-      } else if (tessera::action(switch_service(e.c_str(), true), e)) {
-        d.starting.begin(now);
+        sent = tessera::action("script.turn_on", roomy::plain(start_script_), fields);
+      } else {
+        sent = tessera::action(switch_service(e.c_str(), true), e);
       }
+      d.error.shown = false;
+      if (sent) d.starting.begin(now);
+      else d.error.begin(now);
       break;
     }
   }

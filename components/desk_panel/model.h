@@ -5,6 +5,19 @@
 
 namespace esphome::desk_panel {
 
+constexpr uint32_t GUARD_MS = 400;
+constexpr uint32_t CONFIRM_MS = 30000;
+struct Notice {
+  uint32_t since = 0;
+  bool shown = false;
+  void begin(uint32_t now) { since = now; shown = true; }
+  bool expired(uint32_t now) {
+    if (!shown || now - since < 8000) return false;
+    shown = false;
+    return true;
+  }
+};
+
 enum class Computer { NONE, PRIMARY, SLEEP };
 enum class DeviceAction { IGNORE, START, CONFIRM };
 Computer computer_for(const char *source, bool pending, bool paired, const char *primary, const char *sleep);
@@ -87,6 +100,7 @@ const char *switch_service(const char *entity, bool on);
 // "Starting ...": from a tap that turned a device on (its own key, or a source whose device is off) until it reports
 // on, at most STARTING_MS. Its dot blinks meanwhile.
 struct Starting {
+  Notice timeout;
   uint32_t since_ms = 0;
   bool on = false;
   void begin(uint32_t now_ms);
