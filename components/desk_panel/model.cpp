@@ -1,8 +1,73 @@
 #include "model.h"
 #include <cstring>
+#include <algorithm>
 #include <initializer_list>
 
 namespace esphome::desk_panel {
+
+bool menu_available(bool enabled, int rows, const char *pc, const char *mac) {
+  return enabled && rows >= 2 && *pc && *mac && strcmp(pc, mac) != 0;
+}
+
+MacRoute mac_route(bool configured, bool known, bool on, const char *status, bool ready, bool busy) {
+  if (!known || busy) return MacRoute::BLOCK;
+  if (!configured && (!status || !*status)) return MacRoute::NORMAL;
+  if (!status) return MacRoute::BLOCK;
+  if (on) {
+    return !strcmp(status, "Aktiv") || !strcmp(status, "Display aus") ||
+           !strcmp(status, "Active") || !strcmp(status, "Display off") ? MacRoute::NORMAL : MacRoute::BLOCK;
+  }
+  if (!strcmp(status, "Aus") || !strcmp(status, "Off")) return configured && ready ? MacRoute::RESTORE : MacRoute::BLOCK;
+  if (!strcmp(status, "Ruhezustand") || !strcmp(status, "Sleep") || !strcmp(status, "Asleep")) return MacRoute::NORMAL;
+  return MacRoute::BLOCK;
+}
+
+bool shutdown_available(const char *script, const char *source_script, const char *state) {
+  return strncmp(script, "script.", 7) == 0 && script[7] && strcmp(script, source_script) != 0 &&
+         strcmp(state, "off") == 0;
+}
+
+PowerLayout power_layout(int w, int h, int gap) {
+  PowerLayout l{};
+  const int header = h / 5;
+  l.back = {0, 0, std::min(w / 5, header + gap), header};
+  const int row = (h - header - 2 * gap) / 2;
+  const int half = (w - gap) / 2;
+  for (int i = 0; i < 2; ++i) {
+    l.devices[i] = {0, header + gap + i * (row + gap), w, row};
+    l.buttons[i] = {i * (half + gap), h - row, half, row};
+  }
+  return l;
+}
+
+int PowerLayout::hit(int x, int y, bool confirming, bool alternative) const {
+  auto inside = [x, y](const Rect &r) {
+    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+  };
+  if (inside(back)) return 2;
+  if (confirming && alternative && inside(devices[0])) return 3;
+  for (int i = 0; i < 2; ++i)
+    if (inside(confirming ? buttons[i] : devices[i])) return i;
+  return -1;
+}
+
+Computer computer_for(const char *source, bool pending, bool paired, const char *primary, const char *sleep) {
+  if (!paired) return Computer::PRIMARY;  // Original layouts have one independent device key.
+  if (pending || !*source || strcmp(primary, sleep) == 0) return Computer::NONE;
+  if (strcmp(source, primary) == 0) return Computer::PRIMARY;
+  if (strcmp(source, sleep) == 0) return Computer::SLEEP;
+  return Computer::NONE;
+}
+
+void DeviceState::update(const char *state) {
+  on = state && strcmp(state, "on") == 0;
+  known = on || (state && strcmp(state, "off") == 0);
+}
+
+DeviceAction DeviceState::action(bool starting) const {
+  if (!known || starting) return DeviceAction::IGNORE;
+  return on ? DeviceAction::CONFIRM : DeviceAction::START;
+}
 
 bool Sources::update(const char *const options[MAX_SOURCES], const char *selection) {
   const int previous = count;
@@ -73,6 +138,18 @@ static Layout one_row(int w, int h, int n, int gap) {
   Key keys[MAX_SOURCES];
   for (int k = 0; k < n; ++k) keys[k] = source(k);
   row(l, keys, n, 0, w, h, gap);
+  return l;
+}
+
+Layout layout_wide(int w, int h, int gap) {
+  Layout l;
+  const Key sources[] = {Key::SOURCE0, source(1), source(2), source(3)};
+  const Key controls[] = {Key::PICTURE, Key::POWER, Key::AUTO, Key::DEVICE};
+  const int height = (h - 2 * gap) * 66 / 207;
+  row(l, sources, 2, 0, w, height, gap);
+  row(l, sources + 2, 2, height + gap, w, height, gap);
+  const int y = 2 * (height + gap);
+  row(l, controls, 4, y, w, h - y, gap);
   return l;
 }
 
@@ -160,12 +237,19 @@ const char *switch_service(const char *entity, bool on) {
 }
 
 void Starting::begin(uint32_t now_ms) {
+  timeout.shown = false;
   since_ms = now_ms;
   on = true;
 }
 
 bool Starting::active(uint32_t now_ms, bool device_on) {
-  if (on && (device_on || now_ms - since_ms >= STARTING_MS)) on = false;
+  if (device_on) {
+    timeout.shown = false;
+    on = false;
+  } else if (on && now_ms - since_ms >= STARTING_MS) {
+    timeout.begin(now_ms);
+    on = false;
+  }
   return on;
 }
 

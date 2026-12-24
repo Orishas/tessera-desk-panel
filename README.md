@@ -1,15 +1,85 @@
 # Desk panel
 
-One full-page tile for a desk. With the monitor off it shows large keys that start a source. With the monitor on it
+One desk tile with two layouts. In the original layout, with the monitor off it shows large keys that start a source. With the monitor on it
 shows the sources in a row with a dot for each device that runs, the monitor's keys, an **Auto** key for the chosen
-source and a key for a device such as a PC.
+source and a device key. The key can follow the source to control a PC and a Mac.
 
 - **A source key** runs your script with the option in the field `source` (and in `quelle`, so a script may call its
   field either). Without a script it chooses the option of the select directly.
 - **The device key** turns the device on and says "Starting …" with a blinking dot until the device is there (at most two minutes). A dot on the key says the device is on.
-  While the device is on, the key asks first, on a card: Cancel or Shut down.
-- **The view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
+  When the device is on, a confirmation identifies the target and offers Cancel and either Shut down or Sleep.
+- **The original view follows the monitor switch.** Off is the large start keys, on is the row. Without a monitor switch,
   the view shows the row while any source with a state runs.
+
+## Wide keys on a four-source desk
+
+On a roomy tile with four sources, enable **Status rows** and **Power menu**. Assign both
+computers, Picture and Monitor. Wide keys is on by default for this setup. The two rows of
+sources display the computer states. A check identifies the selected input while the monitor
+is on. Smaller tiles and other source counts keep the original layout.
+
+Picture, Monitor, Auto and Power keep their places. Monitor sends only a request to the
+configured monitor switch. Use a switch that wakes just the display if you want to leave the
+computers asleep. Picture is disabled when the monitor is off or its state is unknown.
+The source keys still run the configured script, including any wake actions it defines.
+
+Hold the top bar and open **Settings → Plugins → Desk panel → Wide keys** to switch back.
+This setting is stored per display. No rebuild or tile edits are needed. You can also change it
+in the editor under the plugin's settings for this display.
+
+For sources named exactly `PS5` and `Switch 2`, the optional HDMI setting accepts two digits,
+in that order. For example, `42` labels PS5 as HDMI 4 and Switch 2 as HDMI 2. This only changes
+the labels. Leave the field blank for device states.
+
+## Power menu (optional)
+
+On a tile at least two rows high, assign **Device** (PC) and **Sleep switch** (Mac) to
+different switches. Enable **Power menu**. Enable **Status rows** for the separate control
+captions. The menu replaces only the desk tile. Other tiles remain on the page.
+
+Tap **Power** from any input, including a console. Each row targets its own switch.
+Start or wake takes one tap. Shutdown and sleep ask for confirmation, which expires
+after 30 seconds. Back returns to the desk. A missing switch state disables that row.
+The displayed input is the select's reported value. Menu actions never write to the
+select or call the source script. Automations in Home Assistant can still react to switch changes.
+
+**Rollback:** turn **Power menu** off and save. This preserves the other options, including
+the device key that follows the source. For the original single-switch behavior see below.
+The option defaults to off. A one-row tile retains its source-only layout.
+
+### Optional Mac shutdown
+
+Assign a dedicated Home Assistant script under **Mac shutdown (optional)**. Leave this field
+empty for sleep only. The normal Mac action still opens the sleep prompt. Choose **Shut down
+instead …**, then explicitly confirm shutdown. The menu calls only the assigned script with
+the variable `desk_action: shutdown`. It never uses the sleep switch for shutdown.
+The script must be idle and the Mac switch must report on. Keep the script separate from
+the source script. The shortcut or script may also be callable outside Tessera. Protect those
+paths separately. Wake from full shutdown is not guaranteed. The state shown is supplied by
+Home Assistant, which may not distinguish shutdown from sleep.
+
+### Optional Mac cold start
+
+Assign **Mac cold start (optional)** to a separate Home Assistant script and configure **Operating state**.
+In the Power menu, the off switch with `Aus` or `Off` offers **Power on** and sends the script
+`desk_action: power_on`. With `Ruhezustand`, `Sleep` or `Asleep` the same switch uses normal wake.
+For an on switch the accepted states are `Aktiv`, `Display aus`, `Active` and `Display off`.
+Unknown and inconsistent states block the row. The menu never toggles a mains relay directly.
+The script must check that the outlet is already off, wait the required disconnected time and
+only restore power. Keep the sleep switch separate from the outlet. Clear this field to revert.
+Sleep remains the default. Shutdown and cold start require independently configured scripts.
+
+## Status rows
+
+Enable **Status rows** for separate state labels under Picture, Monitor, Auto and the device.
+In wide standby, Auto names the selected source. While a source script is waiting for the select, Auto is disabled.
+Unavailable controls ignore taps even with compact labels. Picture also requires a configured monitor to be on.
+Missing Auto mappings stay in place as a disabled dash. Short keys retain compact labels.
+For a 2×3 page use a 2×2 panel above an independent NAS tile and a switch tile named Speaker.
+These tiles remain usable when the monitor is off. No speaker or NAS actions are added to this plugin.
+
+To revert, turn **Status rows** off. Clear **Sleep switch** and the optional sleep state to restore
+the original fixed device key. The source select and its scripts stay unchanged.
 
 ## Set up
 
@@ -38,6 +108,36 @@ changing which state and Auto switch belong to the remaining options.
 
 Logos, guessed from the option's name: `windows` (PC), `apple` (Mac), `playstation` (PS), `nintendo-switch` (Switch),
 `xbox`, `linux`. A key without a logo shows its word.
+
+## Two computers on one key
+
+Keep **Device** set to the PC switch. In **Second computer**, choose the Mac switch under **Sleep switch**.
+**Shutdown source** and **Sleep source** must match the select exactly, including case (defaults `PC` and `Mac`).
+Optionally select a text sensor under **Operating state**. When the second computer is selected, the key shows
+its name and the sensor state (for example Active, Display off or Asleep). A missing reading shows Unknown.
+The sensor only changes the label. Commands and the power dot still follow the switch.
+
+Use short, distinct switch names. For consistent dots, choose the same switches in the source status fields.
+
+| Selection | Computer off | Computer on |
+|---|---|---|
+| PC | Start PC | Confirm shutdown of PC |
+| Mac | Wake Mac | Confirm sleep of Mac |
+
+The key sends explicit on and off commands. The Home Assistant switches implement those commands.
+Choosing a source still runs your source script, which may wake a computer and switch the monitor input.
+The computer key operates only its switch. It does not choose HDMI. A single-row tile only shows sources.
+
+A source without a matching computer cannot operate either switch. The same applies during a pending
+script selection or when both mappings collide. Unknown or unavailable switches ignore taps.
+Each computer has its own startup timer. The confirmation stays bound to the computer that opened it.
+Opening Power ignores device taps for 400 ms and repeated taps near the opening point for 3.5 seconds.
+Both confirmation views ignore acceptance for 400 ms and expire after 30 seconds. A running Mac power
+script blocks the Mac row even without a cold-start script. A simple sleep switch still works without a
+status sensor. With a sensor, an explicit off state needs a cold-start script in Power.
+A missing source selection (15 seconds), device start (120 seconds) or Power off response (12 seconds)
+shows “No response” for eight seconds. Check the actual state before retrying.
+See [setup and rollback](docs/COMPUTERS.md).
 
 ## Good to know
 

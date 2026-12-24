@@ -1,6 +1,7 @@
 #pragma once
 #include "esphome/components/smart_display/plugin_api.h"
 #include "model.h"
+#include "desk_panel.h"
 
 namespace esphome::desk_panel {
 
@@ -9,7 +10,8 @@ namespace esphome::desk_panel {
 // alone; a dot says a device runs, and a switch that is off has a muted icon and says "off".
 class DeskTile : public tessera::Tile {
  public:
-  explicit DeskTile(const tessera::Plugin *plugin) : plugin_(plugin) {}
+  DeskTile(const tessera::Plugin *plugin, switch_::Switch *wide, text::Text *ports)
+      : plugin_(plugin), wide_switch_(wide), ports_(ports) {}
   void create(const tessera::TileContext &c) override;
   void on_state(JsonObjectConst data) override;
   void on_tick(uint32_t epoch) override;
@@ -32,15 +34,59 @@ class DeskTile : public tessera::Tile {
   void place_ctl(Ctl k, const Rect &r);
   void update_source_start(uint32_t now);
   void tap_source(int i);
-  void tap_switch(const tessera::Text &entity, bool on);
+  void tap_switch(Ctl control, const tessera::Text &entity, bool on);
   void tap_device();
+  void create_menu(lv_obj_t *parent);
+  void paint_menu();
+  void tap_menu(int x, int y);
+  void tick_menu(uint32_t now);
+  void show_menu(bool open);
+  bool menu_open_ = false, menu_enabled_ = false;
+  tessera::Text shutdown_script_, start_script_;
+  MacRoute mac_route_ = MacRoute::BLOCK;
+  bool shutdown_ready_ = false, shutdown_prompt_ = false;
+  lv_obj_t *alternative_{}, *alternative_word_{};
+  bool offer_shutdown() const { return confirm_ == 1 && !shutdown_prompt_ && shutdown_ready_; }
+  int confirm_ = -1;
+  uint32_t asked_at_ = 0, opened_at_ = 0;
+  int open_x_ = 0, open_y_ = 0;
+  Notice source_error_;
+  int failed_source_ = -1;
+  Notice switch_error_[C_COUNT];
+  PowerLayout menu_layout_{};
+  lv_obj_t *back_{}, *arrow_{}, *title_{}, *input_{}, *question_{};
+  struct MenuRow {
+    lv_obj_t *row{}, *logo{}, *name{}, *dot{}, *state{}, *chip{}, *action{}, *button{}, *word{};
+    lv_image_dsc_t image{};
+    tessera::List<uint8_t> mask;
+    bool sent = false;
+    uint32_t sent_at = 0;
+  } menu_[2];
 
   const tessera::Plugin *plugin_;
+  switch_::Switch *wide_switch_;
+  text::Text *ports_;
+  bool wide_ = false, status_known_[WITH_OPTIONS]{};
+  char port_pair_[3]{};
+  lv_obj_t *subtitle_[4]{};
+  bool use_wide() const;
+  void paint_wide(int i, bool chosen);
   int width_ = 0, height_ = 0, tile_ = -1;
   int rows_ = 3;
-  tessera::Text entity_, script_, picture_, power_, device_;
+  tessera::Text entity_, script_, picture_, power_;
   tessera::Text status_[WITH_OPTIONS], auto_[WITH_OPTIONS];
-  tessera::Text device_name_;
+  struct Device : DeviceState {
+    tessera::Text entity, name, source;
+    Starting starting;
+    Notice error;
+  };
+  Device primary_, sleeper_;
+  tessera::Text sleep_status_;
+  lv_obj_t *detail_[C_COUNT]{};
+  bool detail_fits_[C_COUNT]{}, rows_enabled_ = false, has_sleep_state_ = false;
+  bool picture_known_ = false, power_known_ = false, auto_known_[WITH_OPTIONS]{};
+  Device *current_ = nullptr;
+  void select_device();
 
   Sources sources_;
   int pending_ = -1;
@@ -49,10 +95,9 @@ class DeskTile : public tessera::Tile {
   Have laid_{};            // what the current layout was made for
   View laid_view_ = View::REST;
   bool status_on_[WITH_OPTIONS]{}, auto_on_[WITH_OPTIONS]{};
-  bool picture_on_ = false, power_on_ = false, device_on_ = false;
+  bool picture_on_ = false, power_on_ = false;
   View view_ = View::REST;
   Layout layout_;
-  Starting starting_;
   bool pulsing_ = false, pulse_lit_ = false;   // "Starting ..." shows, and whether its dot is lit this second
   Starting src_starting_;   // a tapped source whose device was off: its dot blinks until the device is there
   int starting_src_ = -1;

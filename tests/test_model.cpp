@@ -270,7 +270,154 @@ static void test_rest_single_source_row() {
   }
 }
 
+static void test_computer_key() {
+  const auto route = [](const char *source, bool pending = false) {
+    return computer_for(source, pending, true, "PC", "Mac");
+  };
+  assert(computer_for("Mac", false, false, "", "") == Computer::PRIMARY);
+  assert(route("PC") == Computer::PRIMARY);
+  assert(route("Mac") == Computer::SLEEP);
+  assert(route("Mac", true) == Computer::NONE);
+  assert(route("PS5") == Computer::NONE);
+  assert(route("MacBook") == Computer::NONE);
+  assert(route("") == Computer::NONE);
+  assert(computer_for("PC", false, true, "PC", "PC") == Computer::NONE);
+  assert(computer_for("Studio", false, true, "Tower", "Studio") == Computer::SLEEP);
+  DeviceState device;
+  assert(device.action(false) == DeviceAction::IGNORE);
+  const auto device_action = [&device](const char *state, bool starting) {
+    device.update(state);
+    return device.action(starting);
+  };
+  assert(device_action(nullptr, false) == DeviceAction::IGNORE);
+  assert(device_action("on", false) == DeviceAction::CONFIRM);
+  assert(device_action("off", false) == DeviceAction::START);
+  for (auto state : {"unknown", "unavailable", "", "playing", "off"})
+    assert(device_action(state, true) == DeviceAction::IGNORE);
+  for (auto state : {"unknown", "unavailable", "", "playing"})
+    assert(device_action(state, false) == DeviceAction::IGNORE);
+}
+
+static void test_independent_computers() {
+  Starting pc, mac;
+  DeviceState pc_state, mac_state;
+  pc_state.update("off");
+  mac_state.update("off");
+  pc.begin(100);
+  assert(pc_state.action(pc.active(101, pc_state.on)) == DeviceAction::IGNORE);
+  assert(mac_state.action(mac.active(101, mac_state.on)) == DeviceAction::START);
+  mac.begin(200);
+  mac_state.update("on");
+  assert(mac_state.action(mac.active(201, mac_state.on)) == DeviceAction::CONFIRM);
+  assert(pc.active(201, pc_state.on));
+  mac_state.update("unavailable");
+  assert(!mac_state.on && !mac_state.known);
+  assert(mac_state.action(false) == DeviceAction::IGNORE);
+  assert(pc_state.action(pc.active(100 + STARTING_MS, pc_state.on)) == DeviceAction::START);
+}
+
+static void test_device_hit_matrix() {
+  for (int rows : {1, 2, 3}) {
+    for (int n = 1; n <= MAX_SOURCES; ++n) {
+      for (int mask = 0; mask < 16; ++mask) {
+        const Have h{n, bool(mask & 1), bool(mask & 2), bool(mask & 4), bool(mask & 8), rows};
+        for (const Layout &layout : {layout_rest(448, 120 * rows, h, 8), layout_work(448, 120 * rows, h, 8)}) {
+          assert(bool(find(layout, Key::DEVICE)) == (h.device && rows > 1));
+          for (int i = 0; i < layout.count; ++i) {
+            const Slot &slot = layout.slots[i];
+            const Rect &r = slot.r;
+            assert(r.w > 0 && r.h > 0);
+            assert(hit(layout, r.x + r.w / 2, r.y + r.h / 2) == slot.key);
+            assert(hit(layout, r.x + r.w - 1, r.y + r.h - 1) == slot.key);
+          }
+        }
+      }
+    }
+  }
+}
+
+static void test_power_menu() {
+  assert(mac_route(false, true, false, "Aus", false, false) == MacRoute::BLOCK);
+  assert(mac_route(false, true, false, "", false, false) == MacRoute::NORMAL);
+  assert(mac_route(false, true, false, "", false, true) == MacRoute::BLOCK);
+  assert(mac_route(false, true, true, "Sleep", false, false) == MacRoute::BLOCK);
+  for (auto off : {"Aus", "Off"}) {
+    assert(mac_route(true, true, false, off, true, false) == MacRoute::RESTORE);
+    assert(mac_route(true, true, false, off, false, false) == MacRoute::BLOCK);
+    assert(mac_route(true, true, true, off, true, false) == MacRoute::BLOCK);
+    assert(mac_route(true, false, false, off, true, false) == MacRoute::BLOCK);
+    assert(mac_route(true, true, false, off, true, true) == MacRoute::BLOCK);
+  }
+  for (auto sleep : {"Ruhezustand", "Sleep", "Asleep"})
+    assert(mac_route(true, true, false, sleep, false, false) == MacRoute::NORMAL);
+  for (auto state : {"Aktiv", "Display aus", "Active", "Display off"}) {
+    assert(mac_route(true, true, true, state, true, false) == MacRoute::NORMAL);
+    assert(mac_route(true, true, false, state, true, false) == MacRoute::BLOCK);
+  }
+  for (auto state : {"Unklar", "", "unknown", "unavailable", "Startet", "Einschlafen"})
+    assert(mac_route(true, true, false, state, true, false) == MacRoute::BLOCK);
+  assert(shutdown_available("script.mac_shutdown", "script.source", "off"));
+  for (auto state : {"", "unknown", "unavailable", "on"})
+    assert(!shutdown_available("script.mac_shutdown", "script.source", state));
+  for (auto script : {"", "script.", "script.source", "switch.mac"})
+    assert(!shutdown_available(script, "script.source", "off"));
+  assert(menu_available(true, 2, "switch.pc", "switch.mac"));
+  assert(!menu_available(false, 2, "switch.pc", "switch.mac"));
+  assert(!menu_available(true, 1, "switch.pc", "switch.mac"));
+  assert(!menu_available(true, 2, "switch.pc", ""));
+  assert(!menu_available(true, 2, "", "switch.mac"));
+  assert(!menu_available(true, 2, "switch.pc", "switch.pc"));
+
+  for (auto size : {Rect{0, 0, 302, 110}, Rect{0, 0, 448, 253}, Rect{0, 0, 448, 377},
+                    Rect{0, 0, 450, 770}, Rect{0, 0, 1000, 690}}) {
+    const auto menu = power_layout(size.w, size.h, 8);
+    for (bool confirm : {false, true}) {
+      assert(menu.hit(1, 1, confirm) == 2);
+      assert(menu.hit(menu.back.w, 1, confirm) == -1);
+      assert(menu.hit(-1, 1, confirm) == -1);
+      assert(menu.hit(size.w, size.h, confirm) == -1);
+      for (int i = 0; i < 2; ++i) {
+        const auto r = confirm ? menu.buttons[i] : menu.devices[i];
+        assert(r.w > 0 && r.h > 0 && r.x + r.w <= size.w && r.y + r.h <= size.h);
+        assert(menu.hit(r.x, r.y, confirm) == i);
+        assert(menu.hit(r.x + r.w - 1, r.y + r.h - 1, confirm) == i);
+        assert(menu.hit(r.x + r.w, r.y, confirm) == -1);
+        assert(menu.hit(r.x, r.y + r.h, confirm) == -1);
+      }
+    }
+    assert(menu.hit(size.w / 2, size.h - 3, true) == -1);
+    assert(menu.hit(size.w / 2, menu.devices[0].y, true) == -1);
+  }
+  // 480 square panel, PC shutdown with Mac selected; no source is part of menu hit testing.
+  const auto m = power_layout(448, 253, 8);
+  assert(m.hit(340, 107, false) == 0);
+  assert(m.hit(340, 107, true) == -1);
+  assert(m.hit(340, 107, true, true) == 3);
+  assert(m.hit(340, 206, true, true) == 1);
+  assert(m.hit(95, 206, true, true) == 0);
+  assert(m.hit(340, 206, false) == 1);
+  assert(m.hit(340, 206, true) == 1);
+  assert(m.hit(95, 206, true) == 0);
+}
+
 int main() {
+  const auto wide = layout_wide(422, 222, 7);
+  assert(wide.count == 8);
+  assert(hit(wide, 320, 32) == Key(int(Key::SOURCE0) + 1));
+  assert(hit(wide, 160, 185) == Key::POWER);
+  assert(hit(wide, 50, 185) == Key::PICTURE);
+  assert(hit(wide, 267, 185) == Key::AUTO);
+  assert(hit(wide, 375, 185) == Key::DEVICE);
+  assert(hit(wide, 210, 32) == Key::NONE);
+  for (int i = 0; i < wide.count; ++i) {
+    auto r = wide.slots[i].r;
+    for (int x = r.x; x < r.x+r.w; ++x)
+      for (int y = r.y; y < r.y+r.h; ++y) assert(hit(wide, x, y) == wide.slots[i].key);
+  }
+  test_power_menu();
+  test_independent_computers();
+  test_device_hit_matrix();
+  test_computer_key();
   test_source_updates();
   test_source_option_positions();
   test_rest_single_source_row();

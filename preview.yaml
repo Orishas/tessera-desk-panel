@@ -11,12 +11,20 @@ tiles:
   - tile: desk
     name: Arbeit
     entity: input_select.monitor_source
-    options: &work { script: script.show_source, status_1: binary_sensor.pc, status_2: binary_sensor.mac,
+    options: &work { mac_start: script.mac_start, mac_shutdown: script.mac_shutdown, power_menu: true, state_rows: true, script: script.show_source, status_1: binary_sensor.pc, status_2: binary_sensor.mac,
                      status_3: media_player.ps5, auto_1: input_boolean.pc_auto, auto_2: input_boolean.mac_auto,
-                     auto_3: input_boolean.ps5_auto, status_4: media_player.switch2, auto_4: input_boolean.switch2_auto,
-                     picture: switch.monitor_picture, power: switch.monitor_on, device: switch.pc }
-    sizes: [2x3]
+                     auto_3: input_boolean.ps5_auto, status_4: media_player.switch2,
+                     picture: switch.monitor_picture, power: switch.monitor_on, device: switch.pc, sleep_device: switch.mac, sleep_status: sensor.mac_status, device_source: PC, sleep_source: Mac }
+    sizes: [2x2, 2x3]
+    # Guition square: Power, Mac, shutdown alternative, confirm. Other shapes may hit different keys.
+    then: [[0.84, 0.595], [0.74, 0.53], [0.5, 0.34], [0.75, 0.55]]
   # The bench adds full to every example. Keep the small source sets within its first eight pages.
+  - tile: desk
+    name: Wide standby
+    entity: input_select.monitor_source
+    options: { <<: *work, power: switch.monitor_off }
+    sizes: [2x2]
+    then: [[0.15, 0.54], [0.38, 0.54]]
   - tile: desk
     name: Two sources
     entity: input_select.source_pair
@@ -29,7 +37,7 @@ tiles:
   - tile: desk
     name: Arbeit Switch
     entity: input_select.source_switch
-    options: *work
+    options: { <<: *work, power_menu: false }
     sizes: [2x3, 2x1]
   - tile: desk
     name: Unknown choice
@@ -69,6 +77,7 @@ tiles:
     sizes: [2x3]
 
 cards:
+  - { card: sleep, entity: switch.mac }
   - { card: confirm, entity: switch.pc }
 
 states:
@@ -90,6 +99,8 @@ states:
   input_select.source_six:
     state: PC
     attributes: { friendly_name: Monitor source, options: [PC, Mac, PS5, Switch 2, Xbox, Linux] }
+  script.mac_start: { state: "off", attributes: { friendly_name: Mac start } }
+  script.mac_shutdown: { state: "off", attributes: { friendly_name: Mac shutdown } }
   script.show_source: { state: "off", attributes: { friendly_name: Show source } }
   binary_sensor.pc: { state: "on", attributes: { friendly_name: PC } }
   binary_sensor.pc_off: { state: "off", attributes: { friendly_name: PC } }
@@ -108,5 +119,7 @@ states:
   switch.monitor_picture_off: { state: "off", attributes: { friendly_name: Picture } }
   switch.monitor_on: { state: "on", attributes: { friendly_name: Monitor } }
   switch.monitor_off: { state: "off", attributes: { friendly_name: Monitor } }
+  sensor.mac_status: { state: "Display off", attributes: { friendly_name: Operating state } }
+  switch.mac: { state: "on", attributes: { friendly_name: Mac mini } }
   switch.pc: { state: "on", attributes: { friendly_name: PC } }
   switch.pc_off: { state: "off", attributes: { friendly_name: PC } }

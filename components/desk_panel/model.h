@@ -5,10 +5,45 @@
 
 namespace esphome::desk_panel {
 
+constexpr uint32_t GUARD_MS = 400;
+constexpr uint32_t CONFIRM_MS = 30000;
+struct Notice {
+  uint32_t since = 0;
+  bool shown = false;
+  void begin(uint32_t now) { since = now; shown = true; }
+  bool expired(uint32_t now) {
+    if (!shown || now - since < 8000) return false;
+    shown = false;
+    return true;
+  }
+};
+
+enum class Computer { NONE, PRIMARY, SLEEP };
+enum class DeviceAction { IGNORE, START, CONFIRM };
+Computer computer_for(const char *source, bool pending, bool paired, const char *primary, const char *sleep);
+struct DeviceState {
+  bool known = false;
+  bool on = false;
+  void update(const char *state);
+  DeviceAction action(bool starting) const;
+};
+
 enum class View { REST, WORK };
 // SOURCE0 + k is the k-th source (k < 6).
 enum class Key : int { NONE = -1, SOURCE0 = 0, PICTURE = 10, POWER, AUTO, DEVICE };
 struct Rect { int x, y, w, h; };
+enum class MacRoute { NORMAL, RESTORE, BLOCK };
+MacRoute mac_route(bool configured, bool known, bool on, const char *status, bool ready, bool busy);
+bool shutdown_available(const char *script, const char *source_script, const char *state);
+inline Rect shutdown_option(Rect row) {
+  return {row.x + row.w / 8, row.y + row.h / 3, row.w - 2 * (row.w / 8), row.h - row.h / 3};
+}
+struct PowerLayout {
+  Rect back, devices[2], buttons[2];
+  int hit(int x, int y, bool confirming, bool alternative = false) const;  // 0/1: row/button, 2: back, 3: alternative
+};
+PowerLayout power_layout(int width, int height, int gap);
+bool menu_available(bool enabled, int rows, const char *pc, const char *mac);
 struct Slot { Key key; Rect r; };
 struct Layout { Slot slots[16]; int count = 0; };
 
@@ -49,6 +84,7 @@ struct Have {
            device == o.device && rows == o.rows;
   }
 };
+Layout layout_wide(int w, int h, int gap);
 Layout layout_rest(int w, int h, const Have &have, int gap);
 Layout layout_work(int w, int h, const Have &have, int gap);
 Key hit(const Layout &l, int x, int y);
@@ -64,6 +100,7 @@ const char *switch_service(const char *entity, bool on);
 // "Starting ...": from a tap that turned a device on (its own key, or a source whose device is off) until it reports
 // on, at most STARTING_MS. Its dot blinks meanwhile.
 struct Starting {
+  Notice timeout;
   uint32_t since_ms = 0;
   bool on = false;
   void begin(uint32_t now_ms);

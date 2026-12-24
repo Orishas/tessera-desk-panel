@@ -3,3 +3,5 @@
 tests/run
 .preview-*/
 .DS_Store
+
+__pycache__/

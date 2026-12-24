@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.12.1 - 2026-12-23
+- Guard repeated Power taps, classic confirmations, busy scripts and inconsistent Mac states.
+- Identify the Auto target in standby and wait for source changes. Block unknown controls in both layouts.
+- Refresh timed-out starts even after leaving Power and show missing feedback.
+
+## 0.12.0 - 2026-12-22
+- Wide four-source keys with persistent monitor controls, independent monitor wake and a reversible on-screen layout setting.
+
+## 0.11.0 - 2026-12-21
+- Optional dedicated Mac cold-start script for confirmed off status. Sleep and wake keep using the Mac switch. Block ambiguous states.
+
+## 0.10.0 - 2026-12-21
+- Offer an optional Mac shutdown script behind a second confirmation in the Power menu. Sleep remains the standard action.
+
+## 0.9.0 - 2026-12-21
+- Optional in-tile Power menu to control two computers independently of the input. Confirm shutdown or sleep without changing the source. Disable the option to restore the former key.
+
+## 0.8.0 - 2026-12-21
+- Add optional status rows and keep the Auto position stable across sources. Existing layouts stay classic.
+
+## 0.7.1 - 2026-12-21
+- Show an optional Home Assistant operating state on the second computer key. Compact layouts scroll the state alongside the name.
+
+## 0.7.0 - 2026-12-21
+- Optionally follow the selected computer with one device key. The second switch wakes or sleeps its computer.
+- Separate sleep and shutdown confirmations. Ignore unknown states and block ambiguous source mappings.
+- Leave the sleep switch blank to keep the original device key.
+
 ## 0.6.1 - 2026-12-12
 - Renaming or reordering sources updates their labels and logos even when the number of sources stays the same.
 - Skipping an empty or oversized option no longer shifts the following sources' status dots and Auto switches.

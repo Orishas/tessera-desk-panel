@@ -3,7 +3,7 @@
 # and a key that turns a device such as a PC on, and off after a question. Every field is
 # explained in docs/MANIFEST.md of tessera-plugins.
 id: desk_panel
-version: 0.6.1
+version: 0.12.1
 api: "0.31"
 icon: desk
 maintainer: Orishas
@@ -13,7 +13,11 @@ topics: [home, media]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 50
+flash_kb: 76
+
+settings:
+  - { key: desk_breite_tasten, label: wide, hint: wide_hint }
+  - { key: desk_konsolen_hdmi, label: ports, hint: ports_hint }
 
 permissions:
   home_assistant_actions: [script.turn_on, input_select.select_option, select.select_option, switch.turn_on,
@@ -21,6 +25,7 @@ permissions:
 
 cards:
   - { id: confirm, name: card_name }
+  - { id: sleep, name: sleep_card }
 
 tiles:
   - id: desk
@@ -31,12 +36,15 @@ tiles:
     # dot, a note, about 4.0 KB; members (sources, layout, texts, image descriptors, switches that wait) about 3.0 KB.
     # Not in it: each logo's mask, its side squared in bytes (a logo is at most 160 pixels a side). A board with PSRAM
     # keeps the masks there, outside what this number counts; a board without keeps them inside the chip.
-    memory: 7100
+    # Includes the optional two-row menu, its inline confirmation and two extra image descriptors.
+    memory: 16384
     domains: [input_select, select]
     attributes: [options]
     example: tile_example
     preview: { title: "{name}", value: "{state}" }
     options:
+      - { id: power_menu, kind: toggle, label: power_menu, hint: power_menu_hint, default: false }
+      - { id: state_rows, kind: toggle, label: state_rows, hint: state_rows_hint, default: false }
       - { id: script, kind: entity, domains: [script], label: script, hint: script_hint }
       - { id: status_1, kind: entity, domains: [binary_sensor, media_player, switch, device_tracker], label: status_1, hint: status_hint, group: group_status }
       - { id: status_2, kind: entity, domains: [binary_sensor, media_player, switch, device_tracker], label: status_2, hint: status_hint, group: group_status }
@@ -53,3 +61,9 @@ tiles:
       - { id: picture, kind: entity, domains: [switch], label: picture, hint: picture_hint, group: group_monitor }
       - { id: power, kind: entity, domains: [switch], label: power, hint: power_hint, group: group_monitor }
       - { id: device, kind: entity, domains: [switch, input_boolean], label: device, hint: device_hint }
+      - { id: device_source, kind: text, label: device_source, hint: source_hint, group: computers, default: "PC" }
+      - { id: sleep_source, kind: text, label: sleep_source, hint: source_hint, group: computers, default: "Mac" }
+      - { id: sleep_device, kind: entity, domains: [switch], label: sleep_device, hint: sleep_hint, group: computers }
+      - { id: mac_start, kind: entity, domains: [script], label: mac_start, hint: mac_start_hint, group: computers }
+      - { id: mac_shutdown, kind: entity, domains: [script], label: mac_shutdown, hint: mac_shutdown_hint, group: computers }
+      - { id: sleep_status, kind: entity, domains: [sensor], label: sleep_status, hint: sleep_status_hint, group: computers }

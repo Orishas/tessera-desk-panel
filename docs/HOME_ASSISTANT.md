@@ -171,6 +171,44 @@ device, wake the monitor, wait until the TV knows its inputs, choose the input.
 
 The tile sends the option as `source` and as `quelle`, so a script may call its field either.
 
+### Optional Mac start from the Apple logo
+
+Insert this step immediately before `script.desk_monitor_wake` in the sequence above. Keep the
+monitor and HDMI steps outside it so a tap still selects the input when the Mac is already awake.
+Replace the example IDs and state labels with yours. Use the same guarded start script as the
+Power menu. It must independently verify that power is disconnected and safe to restore, wait
+out the minimum disconnect interval and only ever turn the outlet on.
+
+The example assumes other callers pass only one field. Check your automations first. Any caller
+sending both fields can request a start. The fields identify the request, not the caller's identity.
+Keep any existing single-field wake behaviour separate to avoid sending two wake commands.
+
+```yaml
+      - if:
+          - "{{ source | default('') == 'Mac' and quelle | default('') == 'Mac' }}"
+          - "{{ is_state('script.mac_shutdown', 'off') and is_state('script.mac_start', 'off') and is_state('script.mac_wake', 'off') }}"
+        then:
+          - choose:
+              - conditions: "{{ is_state('sensor.mac_state', 'Aus') and is_state('switch.mac_outlet', 'off') }}"
+                sequence:
+                  - action: script.turn_on
+                    target: { entity_id: script.mac_start }
+                    data:
+                      variables: { desk_action: power_on }
+              - conditions: "{{ is_state('sensor.mac_state', 'Ruhezustand') and is_state('switch.mac_outlet', 'on') }}"
+                sequence:
+                  - action: script.turn_on
+                    target: { entity_id: script.mac_wake }
+              - conditions: "{{ is_state('sensor.mac_state', 'Display aus') and is_state('switch.mac_outlet', 'on') }}"
+                sequence:
+                  - action: button.press
+                    target: { entity_id: button.mac_display_wake }
+                    continue_on_error: true
+```
+
+Unknown or transitional states leave power alone. If the Mac shut down but the outlet is still
+on, check the Mac locally. A failed ping alone is never a reason to interrupt power.
+
 **Turn the monitor off.** For the Monitor key: the TV off, and what belongs to it.
 
 ```yaml
